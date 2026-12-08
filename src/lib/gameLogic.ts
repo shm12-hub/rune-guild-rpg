@@ -487,17 +487,12 @@ export function openTreasureChest(
 
   const rarity = rollRarityForChest(chestType);
   const pool = COSMETIC_ITEMS.filter(
-    (item) =>
-      item.rarity === rarity &&
-      item.obtainMethod !== 'starter' &&
-      (item.rarity === 'epic' || item.rarity === 'unique' || item.rarity === 'legendary')
+    (item) => item.rarity === rarity && item.obtainMethod !== 'starter'
   );
   const fallbackPool =
     pool.length > 0
       ? pool
-      : COSMETIC_ITEMS.filter(
-          (i) => i.rarity === 'epic' || i.rarity === 'unique' || i.rarity === 'legendary'
-        );
+      : COSMETIC_ITEMS.filter((i) => i.obtainMethod !== 'starter');
 
   // 미보유 아이템에 2배 가중치를 부여해 수집 재미 향상
   const weighted: typeof fallbackPool = [];

@@ -30,6 +30,12 @@ const PNG_OUTFITS = new Set([
   'outfit_gold_armor',
   'outfit_dragon_cloak',
   'outfit_celestial_archmage',
+  'outfit_crimson_cloak',
+  'outfit_shadow_ranger',
+  'outfit_emerald_robe',
+  'outfit_frost_coat',
+  'outfit_crimson_knight',
+  'outfit_eclipse_archmage',
 ]);
 
 const PNG_HEADGEARS = new Set([
@@ -42,6 +48,12 @@ const PNG_HEADGEARS = new Set([
   'head_guild_crown',
   'head_valkyrie_helm',
   'head_dragon_halo',
+  'head_straw_hat',
+  'head_bandana',
+  'head_cat_ears',
+  'head_knight_visor',
+  'head_samurai_kabuto',
+  'head_phoenix_tiara',
 ]);
 
 const PNG_PETS = new Set([
@@ -51,6 +63,12 @@ const PNG_PETS = new Set([
   'pet_robot',
   'pet_star_fox',
   'pet_baby_dragon',
+  'pet_chick',
+  'pet_mushroom',
+  'pet_corgi',
+  'pet_penguin',
+  'pet_ghost',
+  'pet_unicorn',
 ]);
 
 const PNG_BACKGROUNDS = new Set([
@@ -60,9 +78,13 @@ const PNG_BACKGROUNDS = new Set([
   'bg_data_lab',
   'bg_observatory',
   'bg_celestial_sanctum',
+  'bg_autumn_camp',
+  'bg_sakura_harbor',
+  'bg_crimson_library',
+  'bg_crystal_observatory',
 ]);
 
-// 9종 상용급 PNG 머리장식 -> AAA 영웅 두상(cx=99, headTop=43, forehead=58, eyeY=82)에 깊숙이 밀착 피팅
+// 15종 상용급 PNG 머리장식 -> AAA 영웅 두상(cx=99, headTop=43, forehead=58, eyeY=82)에 깊숙이 밀착 피팅
 // hairClip: 모자/투구 위로 삐져나오는 뾰족 머리카락을 자연스럽게 정리하는 클리핑 모드
 type HairClipMode = 'none' | 'crown_top' | 'crown_center' | 'hood_mask' | 'full_helm';
 
@@ -79,6 +101,12 @@ const HEADGEAR_PNG_LAYOUT: Record<
   head_guild_crown: { x: 75, y: 29, size: 48, hairClip: 'crown_center' },
   head_valkyrie_helm: { x: 62, y: 36, size: 72, hairClip: 'full_helm' },
   head_dragon_halo: { x: 71, y: 17, size: 56, hairClip: 'none' },
+  head_straw_hat: { x: 64, y: 25, size: 70, hairClip: 'crown_top' },
+  head_bandana: { x: 68, y: 36, size: 64, hairClip: 'crown_top' },
+  head_cat_ears: { x: 72, y: 32, size: 54, hairClip: 'none' },
+  head_knight_visor: { x: 65, y: 31, size: 68, hairClip: 'full_helm' },
+  head_samurai_kabuto: { x: 63, y: 26, size: 72, hairClip: 'full_helm' },
+  head_phoenix_tiara: { x: 71, y: 28, size: 56, hairClip: 'crown_center' },
 };
 
 // 16종 상용급 PNG 무기 4종 물리 파지 레이아웃
@@ -100,12 +128,17 @@ export const PNG_WEAPON_LAYOUT: Record<
     leftWeapon?: { sprite: string; x: number; y: number; size: number };
   }
 > = {
-  // 한손 무기 5종 (오른손 단독 파지)
+  // 한손 무기 10종 (오른손 단독 파지)
   hand_wood_wand: { x: 109, y: 58, size: 62, grip: 'one_hand', handOver: true },
   hand_grimoire: { x: 114, y: 78, size: 44, grip: 'one_hand', handOver: false },
   hand_quill: { x: 112, y: 57, size: 60, grip: 'one_hand', handOver: true },
   hand_tablet: { x: 115, y: 74, size: 48, grip: 'one_hand', handOver: false },
   hand_astral_codex: { x: 113, y: 62, size: 60, grip: 'one_hand', handOver: false },
+  hand_iron_shortsword: { x: 111, y: 61, size: 60, grip: 'one_hand', handOver: true },
+  hand_lantern: { x: 113, y: 66, size: 56, grip: 'one_hand', handOver: true },
+  hand_emerald_wand: { x: 109, y: 58, size: 62, grip: 'one_hand', handOver: true },
+  hand_arcane_orb: { x: 116, y: 66, size: 52, grip: 'one_hand', handOver: false },
+  hand_phoenix_fan: { x: 110, y: 64, size: 60, grip: 'one_hand', handOver: true },
 
   // 쌍검 1종 (왼손·오른손 1자루씩 양손 분리 파지!)
   hand_shadow_daggers: {
@@ -173,6 +206,9 @@ export const PNG_WEAPON_LAYOUT: Record<
     spriteOverride: 'hand_crimson_scythe_2h',
   },
   hand_thunder_halberd: { x: 96, y: 49, size: 84, grip: 'two_hand_close', handOver: true },
+  hand_bronze_spear: { x: 98, y: 50, size: 80, grip: 'two_hand_close', handOver: true },
+  hand_runic_katana: { x: 100, y: 52, size: 78, grip: 'two_hand_close', handOver: true },
+  hand_glacier_greataxe: { x: 98, y: 49, size: 82, grip: 'two_hand_close', handOver: true },
 };
 
 interface PixelAvatarProps {
@@ -217,12 +253,17 @@ function getHighestEquippedRarity(loadout: EquippedLoadout): ItemRarity {
 function resolveRarityFloorPalette(handPropId: string | null, rarity: ItemRarity) {
   switch (handPropId) {
     case 'hand_flame_greatsword':
+    case 'hand_phoenix_fan':
       return { outer: '#ff5c1a', mid: '#ffae33' };
     case 'hand_frost_scepter':
+    case 'hand_glacier_greataxe':
+    case 'hand_arcane_orb':
       return { outer: '#2e90e8', mid: '#8ce4ff' };
     case 'hand_wind_bow':
+    case 'hand_emerald_wand':
       return { outer: '#2cb872', mid: '#7ef5b5' };
     case 'hand_shadow_daggers':
+    case 'hand_runic_katana':
       return { outer: '#7b3ed6', mid: '#c69eff' };
     case 'hand_gold_scales':
     case 'hand_starlight_bow':
@@ -247,9 +288,12 @@ function renderGroundShadowAndAura(
   hasCompanion: boolean,
   animate: boolean
 ) {
-  const isLegendary = highestRarity === 'legendary' || effectId === 'fx_prism_wings';
-  const isUnique = highestRarity === 'unique' || effectId === 'fx_gold_aura';
-  const isEpic = highestRarity === 'epic' || effectId === 'fx_violet_seal';
+  const isLegendary =
+    highestRarity === 'legendary' || effectId === 'fx_prism_wings' || effectId === 'fx_eclipse_halo';
+  const isUnique =
+    highestRarity === 'unique' || effectId === 'fx_gold_aura' || effectId === 'fx_flame_ring';
+  const isEpic =
+    highestRarity === 'epic' || effectId === 'fx_violet_seal' || effectId === 'fx_frost_mist';
   const pal = resolveRarityFloorPalette(handPropId, highestRarity);
 
   return (
@@ -363,6 +407,44 @@ function renderEffectBack(effectId: string | null, animate: boolean, uid: string
           />
         </g>
       );
+    case 'fx_frost_mist':
+      return (
+        <g className={pulse}>
+          <ellipse cx={99} cy={149} rx={46} ry={8.5} fill="none" stroke="#8ce4ff" strokeWidth={2.5} opacity={0.85} />
+          <ellipse cx={99} cy={149} rx={34} ry={6} fill="#3ea8e8" opacity={0.3} />
+          <Px x={42} y={76} w={3} h={11} fill="#a8f0ff" opacity={0.85} />
+          <Px x={38} y={80} w={11} h={3} fill="#e6fbff" opacity={0.9} />
+          <Px x={150} y={72} w={3} h={11} fill="#8ce4ff" opacity={0.85} />
+          <Px x={146} y={76} w={11} h={3} fill="#ffffff" opacity={0.9} />
+        </g>
+      );
+    case 'fx_flame_ring':
+      return (
+        <g className={pulse}>
+          <ellipse cx={99} cy={96} rx={44} ry={40} fill="none" stroke="#ff5c1a" strokeWidth={3.5} opacity={0.65} />
+          <ellipse cx={99} cy={96} rx={38} ry={34} fill="none" stroke="#ffd24d" strokeWidth={2} opacity={0.75} />
+          <ellipse cx={99} cy={149} rx={46} ry={8.5} fill="#ff4d1a" opacity={0.35} />
+          <ellipse cx={99} cy={149} rx={30} ry={5} fill="#ffcf4d" opacity={0.6} />
+        </g>
+      );
+    case 'fx_eclipse_halo':
+      return (
+        <g className={floatCls}>
+          <defs>
+            <radialGradient id={`eclipse-sun-${uid}`} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#12081c" stopOpacity={0.95} />
+              <stop offset="68%" stopColor="#2c0b38" stopOpacity={0.85} />
+              <stop offset="86%" stopColor="#ff4d6a" stopOpacity={0.9} />
+              <stop offset="100%" stopColor="#ffe066" stopOpacity={0} />
+            </radialGradient>
+          </defs>
+          <circle cx={99} cy={88} r={46} fill={`url(#eclipse-sun-${uid})`} />
+          <circle cx={99} cy={88} r={39} fill="none" stroke="#ff7a4d" strokeWidth={3} opacity={0.85} />
+          <circle cx={99} cy={88} r={43} fill="none" stroke="#ffe478" strokeWidth={1.8} strokeDasharray="6 4" opacity={0.8} />
+          <ellipse cx={99} cy={149} rx={50} ry={9.5} fill="#8a1c4a" opacity={0.42} />
+          <ellipse cx={99} cy={149} rx={34} ry={5.5} fill="#ff8f66" opacity={0.65} />
+        </g>
+      );
     default:
       return null;
   }
@@ -376,6 +458,7 @@ function renderWeaponSparkles(handPropId: string | null, animate: boolean) {
   const spark = animate ? 'anim-sparkle' : '';
   switch (handPropId) {
     case 'hand_flame_greatsword':
+    case 'hand_phoenix_fan':
       return (
         <g className={spark}>
           <Px x={162} y={40} w={3} h={3} fill="#ff6e26" />
@@ -384,11 +467,21 @@ function renderWeaponSparkles(handPropId: string | null, animate: boolean) {
         </g>
       );
     case 'hand_frost_scepter':
+    case 'hand_glacier_greataxe':
+    case 'hand_arcane_orb':
       return (
         <g className={spark}>
           <Px x={162} y={38} w={2} h={6} fill="#a8f0ff" />
           <Px x={160} y={40} w={6} h={2} fill="#ffffff" />
           <Px x={174} y={62} w={3} h={3} fill="#70d8ff" />
+        </g>
+      );
+    case 'hand_runic_katana':
+      return (
+        <g className={spark}>
+          <Px x={160} y={46} w={3} h={7} fill="#c49eff" />
+          <Px x={158} y={48} w={7} h={3} fill="#ffffff" />
+          <Px x={172} y={64} w={3} h={3} fill="#9c5cf5" />
         </g>
       );
     case 'hand_genesis_blade':
@@ -547,6 +640,85 @@ function renderEffectOverlay(effectId: string | null, animate: boolean) {
 
           <Px x={46} y={126} w={4} h={4} fill="#c49eff" />
           <Px x={146} y={124} w={4} h={4} fill="#ffe866" />
+        </g>
+      );
+    case 'fx_bubbles':
+      return (
+        <g className={animate ? 'anim-float-fast' : ''}>
+          <circle cx={38} cy={46} r={5} fill="#8ce4ff" fillOpacity={0.28} stroke="#c8f5ff" strokeWidth={1.5} />
+          <Px x={36} y={43} w={2} h={2} fill="#ffffff" />
+          <circle cx={154} cy={34} r={6} fill="#9ceaff" fillOpacity={0.25} stroke="#d9f9ff" strokeWidth={1.5} />
+          <Px x={151} y={31} w={2} h={2} fill="#ffffff" />
+          <circle cx={52} cy={112} r={4} fill="#8ce4ff" fillOpacity={0.26} stroke="#b8f0ff" strokeWidth={1.2} />
+          <circle cx={146} cy={104} r={4.5} fill="#a8f0ff" fillOpacity={0.26} stroke="#e0fbff" strokeWidth={1.2} />
+        </g>
+      );
+    case 'fx_fireflies':
+      return (
+        <g className={spark}>
+          <Px x={34} y={44} w={5} h={5} fill="#c8ff66" opacity={0.45} />
+          <Px x={35} y={45} w={3} h={3} fill="#f2ff99" />
+          <Px x={152} y={36} w={5} h={5} fill="#ffe466" opacity={0.45} />
+          <Px x={153} y={37} w={3} h={3} fill="#ffffff" />
+          <Px x={48} y={108} w={4} h={4} fill="#b8ff5c" opacity={0.55} />
+          <Px x={144} y={118} w={5} h={5} fill="#d9ff70" opacity={0.5} />
+          <Px x={145} y={119} w={3} h={3} fill="#ffffff" />
+          <Px x={72} y={24} w={4} h={4} fill="#ffe878" opacity={0.6} />
+        </g>
+      );
+    case 'fx_sakura':
+      return (
+        <g className={animate ? 'anim-leaf' : ''}>
+          <Px x={26} y={28} w={6} h={4} fill="#ff9ec4" />
+          <Px x={28} y={26} w={4} h={2} fill="#ffd6e8" />
+          <Px x={154} y={22} w={6} h={4} fill="#ffb3d1" />
+          <Px x={156} y={20} w={3} h={2} fill="#fff0f6" />
+          <Px x={44} y={76} w={5} h={4} fill="#ff8ab8" />
+          <Px x={146} y={92} w={6} h={4} fill="#ffa8cc" />
+          <Px x={66} y={134} w={5} h={3} fill="#ffc2db" />
+          <Px x={130} y={128} w={4} h={3} fill="#ff9ec4" />
+        </g>
+      );
+    case 'fx_frost_mist':
+      return (
+        <g className={spark}>
+          <Px x={34} y={32} w={3} h={9} fill="#8ce4ff" />
+          <Px x={31} y={35} w={9} h={3} fill="#8ce4ff" />
+          <Px x={34} y={35} w={3} h={3} fill="#ffffff" />
+          <Px x={156} y={38} w={3} h={9} fill="#6ecbff" />
+          <Px x={153} y={41} w={9} h={3} fill="#6ecbff" />
+          <Px x={156} y={41} w={3} h={3} fill="#ffffff" />
+          <Px x={58} y={132} w={4} h={4} fill="#c8f5ff" />
+          <Px x={136} y={130} w={4} h={4} fill="#a8f0ff" />
+        </g>
+      );
+    case 'fx_flame_ring':
+      return (
+        <g className={spark}>
+          <Px x={38} y={40} w={4} h={7} fill="#ff5c1a" />
+          <Px x={39} y={42} w={2} h={4} fill="#ffe066" />
+          <Px x={150} y={36} w={4} h={7} fill="#ff4d1a" />
+          <Px x={151} y={38} w={2} h={4} fill="#fff2a6" />
+          <Px x={54} y={120} w={4} h={5} fill="#ff8433" />
+          <Px x={140} y={116} w={4} h={5} fill="#ffae33" />
+          <Px x={70} y={138} w={3} h={3} fill="#ffe466" />
+          <Px x={126} y={136} w={3} h={3} fill="#ff6e26" />
+        </g>
+      );
+    case 'fx_eclipse_halo':
+      return (
+        <g className={spark}>
+          <Px x={28} y={24} w={3} h={11} fill="#ff6b8b" />
+          <Px x={24} y={28} w={11} h={3} fill="#ff6b8b" />
+          <Px x={28} y={28} w={3} h={3} fill="#ffffff" />
+          <Px x={98} y={8} w={3} h={11} fill="#ffe466" />
+          <Px x={94} y={12} w={11} h={3} fill="#ffe466" />
+          <Px x={98} y={12} w={3} h={3} fill="#ffffff" />
+          <Px x={162} y={26} w={3} h={11} fill="#c48cff" />
+          <Px x={158} y={30} w={11} h={3} fill="#c48cff" />
+          <Px x={162} y={30} w={3} h={3} fill="#ffffff" />
+          <Px x={48} y={126} w={4} h={4} fill="#ff8f66" />
+          <Px x={144} y={124} w={4} h={4} fill="#ffe466" />
         </g>
       );
     default:
@@ -753,11 +925,19 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
 
       {/* 4) 김봉식풍 동료 펫 PNG */}
       {hasCompanion && loadout.companion && (
-        <g className={loadout.companion === 'pet_baby_dragon' && animate ? 'anim-float-fast' : ''}>
+        <g
+          className={
+            (loadout.companion === 'pet_baby_dragon' || loadout.companion === 'pet_ghost') && animate
+              ? 'anim-float-fast'
+              : ''
+          }
+        >
           <image
             href={`/sprites/pets/${loadout.companion}.png`}
             x={6}
-            y={loadout.companion === 'pet_baby_dragon' ? 76 : 90}
+            y={
+              loadout.companion === 'pet_baby_dragon' || loadout.companion === 'pet_ghost' ? 76 : 90
+            }
             width={62}
             height={62}
             style={{ imageRendering: 'pixelated' }}

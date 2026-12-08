@@ -21,7 +21,7 @@ interface ChestModalProps {
 }
 
 const CHEST_TYPES: ChestType[] = ['normal', 'mid_boss', 'stage_boss'];
-const RARITY_LIST: ItemRarity[] = ['epic', 'unique', 'legendary'];
+const RARITY_LIST: ItemRarity[] = ['common', 'rare', 'epic', 'unique', 'legendary'];
 
 export const ChestModal: React.FC<ChestModalProps> = ({
   state,
@@ -103,7 +103,7 @@ export const ChestModal: React.FC<ChestModalProps> = ({
             <Gift size={18} style={{ color: 'var(--accent-gold)' }} />
             <div>
               <div className="font-pixel text-xs text-[var(--accent-gold)]">TREASURE VAULT</div>
-              <h2 className="font-bold text-base">길드 보물 상자 개봉실</h2>
+              <h2 className="font-bold text-base">PyRPG 보물 상자 개봉실</h2>
             </div>
           </div>
           <div className="flex items-center gap-2.5">
