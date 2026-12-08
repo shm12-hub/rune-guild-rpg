@@ -36,6 +36,9 @@ const PNG_OUTFITS = new Set([
   'outfit_frost_coat',
   'outfit_crimson_knight',
   'outfit_eclipse_archmage',
+  'outfit_navy_tunic',
+  'outfit_sand_cloak',
+  'outfit_solar_emperor',
 ]);
 
 const PNG_HEADGEARS = new Set([
@@ -54,6 +57,9 @@ const PNG_HEADGEARS = new Set([
   'head_knight_visor',
   'head_samurai_kabuto',
   'head_phoenix_tiara',
+  'head_navy_beret',
+  'head_green_bandana',
+  'head_seraph_crown',
 ]);
 
 const PNG_PETS = new Set([
@@ -69,6 +75,10 @@ const PNG_PETS = new Set([
   'pet_penguin',
   'pet_ghost',
   'pet_unicorn',
+  'pet_blue_slime',
+  'pet_brown_mushroom',
+  'pet_ember_fox',
+  'pet_celestial_unicorn',
 ]);
 
 const PNG_BACKGROUNDS = new Set([
@@ -82,6 +92,9 @@ const PNG_BACKGROUNDS = new Set([
   'bg_sakura_harbor',
   'bg_crimson_library',
   'bg_crystal_observatory',
+  'bg_dawn_camp',
+  'bg_sunny_harbor',
+  'bg_eclipse_sanctum',
 ]);
 
 // 15종 상용급 PNG 머리장식 -> AAA 영웅 두상(cx=99, headTop=43, forehead=58, eyeY=82)에 깊숙이 밀착 피팅
@@ -107,6 +120,9 @@ const HEADGEAR_PNG_LAYOUT: Record<
   head_knight_visor: { x: 65, y: 31, size: 68, hairClip: 'full_helm' },
   head_samurai_kabuto: { x: 63, y: 26, size: 72, hairClip: 'full_helm' },
   head_phoenix_tiara: { x: 71, y: 28, size: 56, hairClip: 'crown_center' },
+  head_navy_beret: { x: 70, y: 31, size: 54, hairClip: 'crown_top' },
+  head_green_bandana: { x: 68, y: 36, size: 64, hairClip: 'crown_top' },
+  head_seraph_crown: { x: 62, y: 36, size: 72, hairClip: 'full_helm' },
 };
 
 // 16종 상용급 PNG 무기 4종 물리 파지 레이아웃
@@ -139,6 +155,8 @@ export const PNG_WEAPON_LAYOUT: Record<
   hand_emerald_wand: { x: 109, y: 58, size: 62, grip: 'one_hand', handOver: true },
   hand_arcane_orb: { x: 116, y: 66, size: 52, grip: 'one_hand', handOver: false },
   hand_phoenix_fan: { x: 110, y: 64, size: 60, grip: 'one_hand', handOver: true },
+  hand_copper_sword: { x: 111, y: 61, size: 60, grip: 'one_hand', handOver: true },
+  hand_maple_wand: { x: 109, y: 58, size: 62, grip: 'one_hand', handOver: true },
 
   // 쌍검 1종 (왼손·오른손 1자루씩 양손 분리 파지!)
   hand_shadow_daggers: {
@@ -209,6 +227,7 @@ export const PNG_WEAPON_LAYOUT: Record<
   hand_bronze_spear: { x: 98, y: 50, size: 80, grip: 'two_hand_close', handOver: true },
   hand_runic_katana: { x: 100, y: 52, size: 78, grip: 'two_hand_close', handOver: true },
   hand_glacier_greataxe: { x: 98, y: 49, size: 82, grip: 'two_hand_close', handOver: true },
+  hand_jade_katana: { x: 100, y: 52, size: 78, grip: 'two_hand_close', handOver: true },
 };
 
 interface PixelAvatarProps {
@@ -261,6 +280,7 @@ function resolveRarityFloorPalette(handPropId: string | null, rarity: ItemRarity
       return { outer: '#2e90e8', mid: '#8ce4ff' };
     case 'hand_wind_bow':
     case 'hand_emerald_wand':
+    case 'hand_jade_katana':
       return { outer: '#2cb872', mid: '#7ef5b5' };
     case 'hand_shadow_daggers':
     case 'hand_runic_katana':
@@ -482,6 +502,14 @@ function renderWeaponSparkles(handPropId: string | null, animate: boolean) {
           <Px x={160} y={46} w={3} h={7} fill="#c49eff" />
           <Px x={158} y={48} w={7} h={3} fill="#ffffff" />
           <Px x={172} y={64} w={3} h={3} fill="#9c5cf5" />
+        </g>
+      );
+    case 'hand_jade_katana':
+      return (
+        <g className={spark}>
+          <Px x={160} y={46} w={3} h={7} fill="#7ef5b5" />
+          <Px x={158} y={48} w={7} h={3} fill="#ffffff" />
+          <Px x={172} y={64} w={3} h={3} fill="#3ee0a8" />
         </g>
       );
     case 'hand_genesis_blade':
@@ -721,6 +749,28 @@ function renderEffectOverlay(effectId: string | null, animate: boolean) {
           <Px x={144} y={124} w={4} h={4} fill="#ffe466" />
         </g>
       );
+    case 'fx_petals':
+      return (
+        <g className={animate ? 'anim-float-fast' : ''}>
+          <Px x={34} y={36} w={4} h={4} fill="#ffffff" opacity={0.9} />
+          <Px x={35} y={40} w={2} h={3} fill="#d8e4f0" opacity={0.8} />
+          <Px x={152} y={28} w={4} h={4} fill="#ffffff" opacity={0.9} />
+          <Px x={153} y={32} w={2} h={3} fill="#d8e4f0" opacity={0.8} />
+          <Px x={48} y={96} w={3} h={3} fill="#f2f7ff" opacity={0.85} />
+          <Px x={144} y={110} w={3} h={3} fill="#ffffff" opacity={0.85} />
+        </g>
+      );
+    case 'fx_dust_motes':
+      return (
+        <g className={spark}>
+          <Px x={40} y={30} w={3} h={3} fill="#fff2b8" opacity={0.85} />
+          <Px x={148} y={42} w={3} h={3} fill="#ffe48f" opacity={0.85} />
+          <Px x={60} y={76} w={2} h={2} fill="#ffffff" opacity={0.8} />
+          <Px x={138} y={88} w={2} h={2} fill="#fff2b8" opacity={0.8} />
+          <Px x={46} y={124} w={3} h={3} fill="#ffe48f" opacity={0.75} />
+          <Px x={154} y={118} w={2} h={2} fill="#ffffff" opacity={0.75} />
+        </g>
+      );
     default:
       return null;
   }
@@ -927,7 +977,10 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
       {hasCompanion && loadout.companion && (
         <g
           className={
-            (loadout.companion === 'pet_baby_dragon' || loadout.companion === 'pet_ghost') && animate
+            (loadout.companion === 'pet_baby_dragon' ||
+              loadout.companion === 'pet_ghost' ||
+              loadout.companion === 'pet_celestial_unicorn') &&
+            animate
               ? 'anim-float-fast'
               : ''
           }
@@ -936,7 +989,11 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
             href={`/sprites/pets/${loadout.companion}.png`}
             x={6}
             y={
-              loadout.companion === 'pet_baby_dragon' || loadout.companion === 'pet_ghost' ? 76 : 90
+              loadout.companion === 'pet_baby_dragon' ||
+              loadout.companion === 'pet_ghost' ||
+              loadout.companion === 'pet_celestial_unicorn'
+                ? 76
+                : 90
             }
             width={62}
             height={62}
