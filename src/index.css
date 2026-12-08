@@ -227,6 +227,279 @@ body {
   50% { transform: translateY(-3px); }
 }
 
+/* ── 동료 펫 16종 생김새별 전용 아이들 모션 ── */
+@keyframes petSlimeBounce {
+  0%, 100% {
+    transform: translateY(0px) scaleX(1) scaleY(1);
+  }
+  18% {
+    transform: translateY(1px) scaleX(1.14) scaleY(0.84);
+  }
+  44% {
+    transform: translateY(-8px) scaleX(0.9) scaleY(1.13);
+  }
+  68% {
+    transform: translateY(0.5px) scaleX(1.09) scaleY(0.9);
+  }
+  84% {
+    transform: translateY(-1.5px) scaleX(0.97) scaleY(1.03);
+  }
+}
+
+@keyframes petChickHop {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  16% {
+    transform: translate(1px, -5px) rotate(4deg);
+  }
+  30% {
+    transform: translate(0px, 0px) scaleX(1.05) scaleY(0.94);
+  }
+  46% {
+    transform: translate(-1px, -4px) rotate(-3deg);
+  }
+  60% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  74% {
+    transform: translate(1.5px, 0.5px) rotate(5deg);
+  }
+  86% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+}
+
+@keyframes petMushroomWobble {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg) scaleX(1) scaleY(1);
+  }
+  20% {
+    transform: translateY(0.5px) rotate(-6deg) scaleX(1.05) scaleY(0.95);
+  }
+  45% {
+    transform: translateY(-3.5px) rotate(0deg) scaleX(0.95) scaleY(1.06);
+  }
+  70% {
+    transform: translateY(0.5px) rotate(6deg) scaleX(1.05) scaleY(0.95);
+  }
+  88% {
+    transform: translateY(-1px) rotate(-2deg) scaleX(0.98) scaleY(1.02);
+  }
+}
+
+@keyframes petCatPurr {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg) scaleX(1) scaleY(1);
+  }
+  25% {
+    transform: translateY(-1px) rotate(-2.5deg) scaleX(0.98) scaleY(1.04);
+  }
+  50% {
+    transform: translateY(0px) rotate(0deg) scaleX(1.03) scaleY(0.97);
+  }
+  75% {
+    transform: translateY(-1.5px) rotate(3deg) scaleX(0.99) scaleY(1.03);
+  }
+}
+
+@keyframes petCorgiTrot {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg) scaleX(1) scaleY(1);
+  }
+  18% {
+    transform: translate(-1px, -4.5px) rotate(-3.5deg);
+  }
+  36% {
+    transform: translate(0px, 0.5px) scaleX(1.06) scaleY(0.94);
+  }
+  58% {
+    transform: translate(1.5px, -4px) rotate(3.5deg);
+  }
+  78% {
+    transform: translate(0px, 0.5px) scaleX(1.05) scaleY(0.95);
+  }
+}
+
+@keyframes petPenguinWaddle {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  25% {
+    transform: translate(-2px, -2px) rotate(-7deg);
+  }
+  50% {
+    transform: translate(0px, 0.5px) rotate(0deg);
+  }
+  75% {
+    transform: translate(2px, -2px) rotate(7deg);
+  }
+}
+
+@keyframes petOwlPerch {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  20% {
+    transform: translateY(0px) rotate(-5deg);
+  }
+  38% {
+    transform: translateY(-5px) rotate(0deg) scaleX(1.04) scaleY(0.97);
+  }
+  54% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  74% {
+    transform: translateY(0px) rotate(5deg);
+  }
+  88% {
+    transform: translateY(-1.5px) rotate(2deg);
+  }
+}
+
+@keyframes petRobotHover {
+  0%, 100% {
+    transform: translate(0px, 0px);
+  }
+  25% {
+    transform: translate(0px, -3px);
+  }
+  50% {
+    transform: translate(1px, -4px);
+  }
+  75% {
+    transform: translate(-1px, -2px);
+  }
+}
+
+@keyframes petFoxGrace {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg) scaleX(1) scaleY(1);
+  }
+  20% {
+    transform: translate(0px, 0.5px) scaleX(1.05) scaleY(0.95);
+  }
+  46% {
+    transform: translate(1.5px, -5.5px) rotate(-3.5deg) scaleX(0.97) scaleY(1.04);
+  }
+  72% {
+    transform: translate(0px, 0px) rotate(2deg) scaleX(1.02) scaleY(0.98);
+  }
+}
+
+@keyframes petUnicornPrance {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg) scaleX(1) scaleY(1);
+  }
+  28% {
+    transform: translate(1px, -6px) rotate(-5deg) scaleX(0.97) scaleY(1.04);
+  }
+  52% {
+    transform: translate(0px, 0.5px) rotate(1.5deg) scaleX(1.04) scaleY(0.96);
+  }
+  76% {
+    transform: translate(-1px, -2.5px) rotate(-2deg);
+  }
+}
+
+@keyframes petGhostDrift {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+    opacity: 0.96;
+  }
+  25% {
+    transform: translate(-2.5px, -6px) rotate(-5deg);
+    opacity: 0.86;
+  }
+  50% {
+    transform: translate(0px, -8px) rotate(0deg);
+    opacity: 1;
+  }
+  75% {
+    transform: translate(2.5px, -3px) rotate(5deg);
+    opacity: 0.88;
+  }
+}
+
+@keyframes petDragonBeat {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg) scaleX(1) scaleY(1);
+  }
+  32% {
+    transform: translate(-1px, -8px) rotate(-4deg) scaleX(1.03) scaleY(0.97);
+  }
+  65% {
+    transform: translate(1px, 1px) rotate(3deg) scaleX(0.97) scaleY(1.03);
+  }
+}
+
+@keyframes petPegasusGlide {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  30% {
+    transform: translate(-2px, -8px) rotate(-4deg);
+  }
+  65% {
+    transform: translate(2px, -2px) rotate(3deg);
+  }
+}
+
+@keyframes petShadowBounce {
+  0%, 100% {
+    transform: scaleX(1) scaleY(1);
+    opacity: 0.45;
+  }
+  45% {
+    transform: scaleX(0.74) scaleY(0.8);
+    opacity: 0.24;
+  }
+  70% {
+    transform: scaleX(1.06) scaleY(1.04);
+    opacity: 0.5;
+  }
+}
+
+@keyframes petShadowFloat {
+  0%, 100% {
+    transform: scaleX(0.95) scaleY(0.95);
+    opacity: 0.36;
+  }
+  45% {
+    transform: scaleX(0.68) scaleY(0.75);
+    opacity: 0.18;
+  }
+}
+
+@keyframes petShadowWaddle {
+  0%, 100% {
+    transform: translateX(0px) scaleX(1);
+    opacity: 0.45;
+  }
+  25% {
+    transform: translateX(-2px) scaleX(0.9);
+    opacity: 0.38;
+  }
+  75% {
+    transform: translateX(2px) scaleX(0.9);
+    opacity: 0.38;
+  }
+}
+
+@keyframes petEmberRise {
+  0% {
+    transform: translate(0px, 2px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-2px, -8px);
+    opacity: 0;
+  }
+}
+
 .anim-bob {
   animation: pixelBob 1.5s steps(2, end) infinite;
 }
@@ -255,13 +528,132 @@ body {
   animation: pixelFloatFast 1.1s steps(3, end) infinite;
 }
 
+.anim-pet-slime {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petSlimeBounce 1.4s ease-in-out infinite;
+}
+
+.anim-pet-slime-aqua {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petSlimeBounce 1.22s ease-in-out infinite;
+}
+
+.anim-pet-chick {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petChickHop 1.55s ease-in-out infinite;
+}
+
+.anim-pet-mushroom {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petMushroomWobble 1.7s ease-in-out infinite;
+}
+
+.anim-pet-mushroom-acorn {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petMushroomWobble 1.9s ease-in-out infinite;
+}
+
+.anim-pet-cat {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petCatPurr 2.2s ease-in-out infinite;
+}
+
+.anim-pet-corgi {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petCorgiTrot 1.1s ease-in-out infinite;
+}
+
+.anim-pet-penguin {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petPenguinWaddle 1.35s ease-in-out infinite;
+}
+
+.anim-pet-owl {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: petOwlPerch 2.3s ease-in-out infinite;
+}
+
+.anim-pet-robot {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: petRobotHover 1.4s steps(4, end) infinite;
+}
+
+.anim-pet-fox {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petFoxGrace 1.75s ease-in-out infinite;
+}
+
+.anim-pet-fox-star {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petFoxGrace 1.95s ease-in-out infinite;
+}
+
+.anim-pet-prance {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+  animation: petUnicornPrance 1.65s ease-in-out infinite;
+}
+
+.anim-pet-ghost {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: petGhostDrift 2.6s ease-in-out infinite;
+}
+
+.anim-pet-dragon {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: petDragonBeat 1.35s ease-in-out infinite;
+}
+
+.anim-pet-pegasus {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: petPegasusGlide 2.1s ease-in-out infinite;
+}
+
+.anim-pet-shadow-bounce {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: petShadowBounce 1.4s ease-in-out infinite;
+}
+
+.anim-pet-shadow-float {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: petShadowFloat 1.8s ease-in-out infinite;
+}
+
+.anim-pet-shadow-waddle {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: petShadowWaddle 1.35s ease-in-out infinite;
+}
+
+.anim-pet-ember {
+  animation: petEmberRise 1.3s steps(4, end) infinite;
+}
+
 [data-reduced-motion='true'] .anim-bob,
 [data-reduced-motion='true'] .anim-sparkle,
 [data-reduced-motion='true'] .anim-leaf,
 [data-reduced-motion='true'] .anim-reward-pop,
 [data-reduced-motion='true'] .anim-chest-shake,
 [data-reduced-motion='true'] .anim-aura-pulse,
-[data-reduced-motion='true'] .anim-float-fast {
+[data-reduced-motion='true'] .anim-float-fast,
+[data-reduced-motion='true'] [class*='anim-pet-'] {
   animation: none !important;
 }
 
@@ -272,7 +664,8 @@ body {
   .anim-reward-pop,
   .anim-chest-shake,
   .anim-aura-pulse,
-  .anim-float-fast {
+  .anim-float-fast,
+  [class*='anim-pet-'] {
     animation: none !important;
   }
 }

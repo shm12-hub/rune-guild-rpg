@@ -81,6 +81,37 @@ const PNG_PETS = new Set([
   'pet_celestial_unicorn',
 ]);
 
+// 16종 동료 펫 생김새별 전용 아이들 모션·그림자·고도 설정
+const PET_MOTION_CONFIG: Record<
+  string,
+  { animClass: string; shadowClass: string; y: number }
+> = {
+  pet_slime: { animClass: 'anim-pet-slime', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_blue_slime: { animClass: 'anim-pet-slime-aqua', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_chick: { animClass: 'anim-pet-chick', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_mushroom: { animClass: 'anim-pet-mushroom', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_brown_mushroom: {
+    animClass: 'anim-pet-mushroom-acorn',
+    shadowClass: 'anim-pet-shadow-bounce',
+    y: 90,
+  },
+  pet_cat: { animClass: 'anim-pet-cat', shadowClass: '', y: 90 },
+  pet_corgi: { animClass: 'anim-pet-corgi', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_penguin: { animClass: 'anim-pet-penguin', shadowClass: 'anim-pet-shadow-waddle', y: 90 },
+  pet_owl: { animClass: 'anim-pet-owl', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_robot: { animClass: 'anim-pet-robot', shadowClass: 'anim-pet-shadow-float', y: 86 },
+  pet_ghost: { animClass: 'anim-pet-ghost', shadowClass: 'anim-pet-shadow-float', y: 76 },
+  pet_ember_fox: { animClass: 'anim-pet-fox', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_star_fox: { animClass: 'anim-pet-fox-star', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_unicorn: { animClass: 'anim-pet-prance', shadowClass: 'anim-pet-shadow-bounce', y: 90 },
+  pet_baby_dragon: { animClass: 'anim-pet-dragon', shadowClass: 'anim-pet-shadow-float', y: 74 },
+  pet_celestial_unicorn: {
+    animClass: 'anim-pet-pegasus',
+    shadowClass: 'anim-pet-shadow-float',
+    y: 75,
+  },
+};
+
 const PNG_BACKGROUNDS = new Set([
   'bg_forest_camp',
   'bg_mist_harbor',
@@ -306,6 +337,7 @@ function renderGroundShadowAndAura(
   handPropId: string | null,
   effectId: string | null,
   hasCompanion: boolean,
+  petShadowClass: string,
   animate: boolean
 ) {
   const isLegendary =
@@ -319,7 +351,17 @@ function renderGroundShadowAndAura(
   return (
     <g id="layer-ground">
       <ellipse cx={99} cy={149} rx={28} ry={6} fill="#080a10" opacity={0.55} />
-      {hasCompanion && <ellipse cx={37} cy={148} rx={19} ry={4.5} fill="#080a10" opacity={0.45} />}
+      {hasCompanion && (
+        <ellipse
+          cx={37}
+          cy={148}
+          rx={19}
+          ry={4.5}
+          fill="#080a10"
+          opacity={0.45}
+          className={animate && petShadowClass ? petShadowClass : ''}
+        />
+      )}
 
       {(isLegendary || isUnique || isEpic) && (
         <g className={animate ? 'anim-aura-pulse' : ''}>
@@ -776,6 +818,122 @@ function renderEffectOverlay(effectId: string | null, animate: boolean) {
   }
 }
 
+function renderPetParticles(petId: string | null, animate: boolean) {
+  if (!petId) return null;
+  const spark = animate ? 'anim-sparkle' : '';
+  const ember = animate ? 'anim-pet-ember' : '';
+  const float = animate ? 'anim-float-fast' : '';
+
+  switch (petId) {
+    case 'pet_slime':
+      return (
+        <g className={float}>
+          <Px x={13} y={100} w={2} h={2} fill="#98f5a8" opacity={0.85} />
+          <Px x={57} y={105} w={2} h={2} fill="#d8ffdf" opacity={0.8} />
+        </g>
+      );
+    case 'pet_blue_slime':
+      return (
+        <g className={float}>
+          <Px x={12} y={99} w={2} h={3} fill="#7ce8ff" opacity={0.9} />
+          <Px x={58} y={104} w={2} h={2} fill="#d6f8ff" opacity={0.85} />
+        </g>
+      );
+    case 'pet_mushroom':
+    case 'pet_brown_mushroom':
+      return (
+        <g className={spark}>
+          <Px x={14} y={95} w={2} h={2} fill={petId === 'pet_mushroom' ? '#ffd580' : '#d6b47c'} opacity={0.85} />
+          <Px x={58} y={102} w={2} h={2} fill="#fff5cc" opacity={0.8} />
+        </g>
+      );
+    case 'pet_robot':
+      return (
+        <g className={spark}>
+          {/* 안테나 상단 깜빡이는 시그널 픽셀 */}
+          <Px x={35} y={76} w={4} h={2} fill="#5ef2ff" opacity={0.95} />
+          <Px x={32} y={72} w={10} h={2} fill="#9cf9ff" opacity={0.75} />
+          <Px x={36} y={80} w={2} h={2} fill="#ffffff" />
+        </g>
+      );
+    case 'pet_ghost':
+      return (
+        <g>
+          <g className={float}>
+            <Px x={9} y={86} w={3} h={4} fill="#7ef2ff" opacity={0.85} />
+            <Px x={10} y={84} w={1} h={2} fill="#e6fdff" opacity={0.95} />
+          </g>
+          <g className={spark}>
+            <Px x={60} y={96} w={3} h={3} fill="#9c8cff" opacity={0.85} />
+            <Px x={14} y={118} w={2} h={2} fill="#7ef2ff" opacity={0.75} />
+          </g>
+        </g>
+      );
+    case 'pet_ember_fox':
+      return (
+        <g>
+          <g className={ember}>
+            <Px x={12} y={102} w={3} h={3} fill="#ff6a26" />
+            <Px x={13} y={100} w={2} h={2} fill="#ffd54f" />
+          </g>
+          <g className={spark}>
+            <Px x={58} y={96} w={2} h={2} fill="#ff9e3d" />
+            <Px x={18} y={92} w={2} h={2} fill="#ffe47a" />
+          </g>
+        </g>
+      );
+    case 'pet_star_fox':
+      return (
+        <g className={spark}>
+          <Px x={11} y={94} w={2} h={6} fill="#ffe466" />
+          <Px x={9} y={96} w={6} h={2} fill="#ffe466" />
+          <Px x={11} y={96} w={2} h={2} fill="#ffffff" />
+          <Px x={59} y={98} w={2} h={2} fill="#9ee8ff" />
+          <Px x={20} y={86} w={2} h={2} fill="#fff3b0" />
+        </g>
+      );
+    case 'pet_unicorn':
+      return (
+        <g className={spark}>
+          <Px x={56} y={88} w={2} h={6} fill="#ffd1f2" />
+          <Px x={54} y={90} w={6} h={2} fill="#ffd1f2" />
+          <Px x={56} y={90} w={2} h={2} fill="#ffffff" />
+          <Px x={12} y={98} w={2} h={2} fill="#a8e6ff" />
+          <Px x={22} y={84} w={2} h={2} fill="#ffe885" />
+        </g>
+      );
+    case 'pet_baby_dragon':
+      return (
+        <g>
+          <g className={ember}>
+            <Px x={58} y={86} w={3} h={3} fill="#ff8a26" />
+            <Px x={60} y={84} w={2} h={2} fill="#ffe666" />
+          </g>
+          <g className={spark}>
+            <Px x={11} y={76} w={2} h={6} fill="#ffe066" />
+            <Px x={9} y={78} w={6} h={2} fill="#ffe066" />
+            <Px x={11} y={78} w={2} h={2} fill="#ffffff" />
+          </g>
+        </g>
+      );
+    case 'pet_celestial_unicorn':
+      return (
+        <g className={spark}>
+          <Px x={11} y={76} w={2} h={6} fill="#ffe878" />
+          <Px x={9} y={78} w={6} h={2} fill="#ffe878" />
+          <Px x={11} y={78} w={2} h={2} fill="#ffffff" />
+          <Px x={59} y={82} w={2} h={6} fill="#8ce4ff" />
+          <Px x={57} y={84} w={6} h={2} fill="#8ce4ff" />
+          <Px x={59} y={84} w={2} h={2} fill="#ffffff" />
+          <Px x={36} y={68} w={2} h={2} fill="#ffe878" />
+          <Px x={16} y={114} w={2} h={2} fill="#c49eff" />
+        </g>
+      );
+    default:
+      return null;
+  }
+}
+
 export const PixelAvatar: React.FC<PixelAvatarProps> = ({
   loadout,
   scale = 5,
@@ -798,6 +956,14 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
       : null;
   const weaponLayout = loadout.handProp ? PNG_WEAPON_LAYOUT[loadout.handProp] : null;
   const hasCompanion = Boolean(loadout.companion && PNG_PETS.has(loadout.companion));
+  const petMotion =
+    hasCompanion && loadout.companion
+      ? PET_MOTION_CONFIG[loadout.companion] ?? {
+          animClass: 'anim-pet-chick',
+          shadowClass: 'anim-pet-shadow-bounce',
+          y: 90,
+        }
+      : null;
 
   const hairClip: HairClipMode = headLayout?.hairClip ?? 'none';
   const clipId = hairClip !== 'none' ? `hero-clip-${uid}` : undefined;
@@ -867,6 +1033,7 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
         loadout.handProp,
         loadout.effect,
         hasCompanion,
+        petMotion?.shadowClass ?? '',
         animate
       )}
       {renderEffectBack(loadout.effect, animate, uid)}
@@ -973,32 +1140,20 @@ export const PixelAvatar: React.FC<PixelAvatarProps> = ({
         {renderWeaponSparkles(loadout.handProp, animate)}
       </g>
 
-      {/* 4) 김봉식풍 동료 펫 PNG */}
-      {hasCompanion && loadout.companion && (
-        <g
-          className={
-            (loadout.companion === 'pet_baby_dragon' ||
-              loadout.companion === 'pet_ghost' ||
-              loadout.companion === 'pet_celestial_unicorn') &&
-            animate
-              ? 'anim-float-fast'
-              : ''
-          }
-        >
-          <image
-            href={`/sprites/pets/${loadout.companion}.png`}
-            x={6}
-            y={
-              loadout.companion === 'pet_baby_dragon' ||
-              loadout.companion === 'pet_ghost' ||
-              loadout.companion === 'pet_celestial_unicorn'
-                ? 76
-                : 90
-            }
-            width={62}
-            height={62}
-            style={{ imageRendering: 'pixelated' }}
-          />
+      {/* 4) 김봉식풍 동료 펫 PNG (16종 생김새별 전용 아이들 모션 + 전용 파티클) */}
+      {hasCompanion && loadout.companion && petMotion && (
+        <g id="layer-companion">
+          <g className={animate ? petMotion.animClass : ''}>
+            <image
+              href={`/sprites/pets/${loadout.companion}.png`}
+              x={6}
+              y={petMotion.y}
+              width={62}
+              height={62}
+              style={{ imageRendering: 'pixelated' }}
+            />
+          </g>
+          {renderPetParticles(loadout.companion, animate)}
         </g>
       )}
 
@@ -1080,7 +1235,7 @@ export const ItemPixelIcon: React.FC<{ itemId: string; category: string; size?: 
     const item = ITEM_MAP[itemId];
     return (
       <svg width={size} height={size} viewBox="10 6 178 156" className="pixel-art">
-        {renderGroundShadowAndAura(item?.rarity ?? 'common', null, itemId, false, false)}
+        {renderGroundShadowAndAura(item?.rarity ?? 'common', null, itemId, false, '', false)}
         {renderEffectBack(itemId, false, `icon-${itemId}`)}
         {renderEffectOverlay(itemId, false)}
       </svg>
