@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Database,
   Gift,
+  Flame,
 } from 'lucide-react';
 import { ChestType, ExecutionResult, GameState, QuestDefinition } from '../types/rpg';
 import { ALL_QUESTS } from '../data/quests';
@@ -52,6 +53,10 @@ interface QuestScreenProps {
   ) => SubmissionOutcome;
   onGoCharacter: () => void;
   onOpenChestVault: (chestType?: ChestType) => void;
+  bossReturnBanner?: {
+    stageLabel: string;
+    onReturnToBoss: () => void;
+  } | null;
   onPlaySfx: (
     type: 'click' | 'run' | 'clear' | 'boss_clear' | 'wrong' | 'coin' | 'equip' | 'levelup'
   ) => void;
@@ -93,6 +98,7 @@ export const QuestScreen: React.FC<QuestScreenProps> = ({
   onSubmitResult,
   onGoCharacter,
   onOpenChestVault,
+  bossReturnBanner = null,
   onPlaySfx,
 }) => {
   const isSqlQuest = quest.subject === 'sql';
@@ -361,6 +367,35 @@ export const QuestScreen: React.FC<QuestScreenProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* 보스전([막힌 것만 연습])에서 진입한 경우 원클릭 복귀 배너 */}
+      {bossReturnBanner && (
+        <div
+          className="pixel-panel px-3.5 py-2.5 border-2 flex flex-wrap items-center justify-between gap-2"
+          style={{
+            borderColor: '#d97a36',
+            backgroundColor: 'rgba(46, 26, 18, 0.78)',
+          }}
+        >
+          <div className="text-xs text-[#ffd8a8] flex items-center gap-2">
+            <Flame size={14} className="text-[#ff9e4a] shrink-0" />
+            <span>
+              <strong>잿불 골렘 보스전</strong>에서 연습하러 왔어요 ({bossReturnBanner.stageLabel}).
+              돌아가면 주문서 코드가 그대로 남아 있어요!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onPlaySfx('click');
+              bossReturnBanner.onReturnToBoss();
+            }}
+            className="pixel-btn pixel-btn-primary px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+          >
+            <Flame size={13} /> 잿불 골렘으로 돌아가기
+          </button>
+        </div>
+      )}
+
       {/* 상단 퀘스트 내비게이션 바 */}
       <div className="pixel-panel px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">

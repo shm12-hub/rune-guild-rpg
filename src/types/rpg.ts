@@ -23,6 +23,7 @@ export type ItemCategory =
 
 export type NavTab =
   | 'worldmap'
+  | 'boss'
   | 'quest'
   | 'character'
   | 'shop'

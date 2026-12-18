@@ -201,6 +201,117 @@ def _run_user_code(user_code, grading_json):
     result["testResults"] = tests
     result["allTestsPassed"] = len(tests) > 0 and all(t["passed"] for t in tests)
     return json.dumps(result, ensure_ascii=False)
+
+class _BossLoopLimitError(Exception):
+    pass
+
+class _BossInvalidArgError(Exception):
+    def __init__(self, raw_val, line_no):
+        super().__init__(f"invalid torch arg: {raw_val}")
+        self.raw_val = raw_val
+        self.line_no = line_no
+
+def _run_boss_code(user_code, config_json):
+    cfg = json.loads(config_json)
+    torch_count = int(cfg.get("torchCount", 3))
+    linked_set = set(int(x) for x in cfg.get("linkedTorches", []))
+    max_calls = int(cfg.get("maxCalls", 50))
+
+    stdout_buf = io.StringIO()
+    events = []
+    lit_set = set()
+    call_count = 0
+
+    def _caller_line():
+        try:
+            frame = sys._getframe(2)
+            while frame is not None:
+                if frame.f_code.co_filename == "<boss_spell.py>":
+                    return int(frame.f_lineno)
+                frame = frame.f_back
+        except Exception:
+            pass
+        return 1
+
+    def ignite(target=None):
+        nonlocal call_count
+        line_no = _caller_line()
+        if target is None:
+            raise TypeError("ignite() missing 1 required positional argument: 'number'")
+        call_count += 1
+        if call_count > max_calls:
+            raise _BossLoopLimitError("too many calls")
+        if isinstance(target, bool) or not isinstance(target, int):
+            raise _BossInvalidArgError(repr(target), line_no)
+        if target < 1 or target > torch_count:
+            events.append({
+                "type": "out_of_range",
+                "target": target,
+                "line": line_no,
+                "isLinked": False,
+            })
+            return False
+        if target in lit_set:
+            events.append({
+                "type": "already_lit",
+                "target": target,
+                "line": line_no,
+                "isLinked": target in linked_set,
+            })
+            return False
+        lit_set.add(target)
+        events.append({
+            "type": "ignite",
+            "target": target,
+            "line": line_no,
+            "isLinked": target in linked_set,
+        })
+        return True
+
+    ns = {"ignite": ignite}
+    err_info = None
+    loop_limited = False
+
+    try:
+        compiled = compile(user_code, "<boss_spell.py>", "exec")
+        with redirect_stdout(stdout_buf):
+            exec(compiled, ns, ns)
+    except _BossLoopLimitError:
+        loop_limited = True
+    except _BossInvalidArgError as exc:
+        err_info = {
+            "type": "InvalidTorchArg",
+            "message": exc.raw_val,
+            "line": exc.line_no,
+        }
+    except SyntaxError as exc:
+        err_info = {
+            "type": type(exc).__name__,
+            "message": exc.msg or str(exc),
+            "line": int(exc.lineno or 1),
+            "text": (exc.text or "").rstrip("\\n"),
+        }
+    except Exception as exc:
+        tb = traceback.extract_tb(exc.__traceback__)
+        user_line = 1
+        for fr in reversed(tb):
+            if fr.filename == "<boss_spell.py>":
+                user_line = int(fr.lineno or 1)
+                break
+        err_info = {
+            "type": type(exc).__name__,
+            "message": str(exc),
+            "line": user_line,
+        }
+
+    return json.dumps({
+        "ok": err_info is None and not loop_limited,
+        "events": events,
+        "litTorches": sorted(lit_set),
+        "stdout": stdout_buf.getvalue(),
+        "error": err_info,
+        "loopLimited": loop_limited,
+    }, ensure_ascii=False)
 `;
 
 let harnessReady = false;
@@ -232,6 +343,42 @@ self.onmessage = async (event) => {
       self.postMessage({ id, type: 'preloaded', ok: true });
     } catch (err) {
       self.postMessage({ id, type: 'preloaded', ok: false, error: String(err) });
+    }
+    return;
+  }
+
+  if (type === 'boss_execute') {
+    const startedAt = performance.now();
+    try {
+      const py = await ensurePyodide();
+      if (!harnessReady) {
+        await py.runPythonAsync(HARNESS_PYTHON);
+        harnessReady = true;
+      }
+      py.globals.set('__rg_boss_code', code);
+      py.globals.set('__rg_boss_cfg_json', JSON.stringify(event.data.config || {}));
+      const rawJson = await py.runPythonAsync('_run_boss_code(__rg_boss_code, __rg_boss_cfg_json)');
+      const parsed = JSON.parse(rawJson);
+      parsed.durationMs = Math.round(performance.now() - startedAt);
+      self.postMessage({ id, type: 'boss_result', result: parsed });
+    } catch (err) {
+      self.postMessage({
+        id,
+        type: 'boss_result',
+        result: {
+          ok: false,
+          events: [],
+          litTorches: [],
+          stdout: '',
+          error: {
+            type: 'WorkerError',
+            message: String(err),
+            line: 1,
+          },
+          loopLimited: false,
+          durationMs: Math.round(performance.now() - startedAt),
+        },
+      });
     }
     return;
   }

@@ -9,8 +9,15 @@ import {
   HelpCircle,
   ChevronDown,
   ChevronUp,
+  Flame,
+  Swords,
 } from 'lucide-react';
 import { GameState, QuestDefinition, StageNumber, SubjectId } from '../types/rpg';
+import {
+  BossProgressState,
+  BossStageId,
+  getResumeStageLabel,
+} from '../lib/bossBattleEngine';
 import {
   ALL_QUESTS,
   CURRICULUM_VERSION,
@@ -33,9 +40,11 @@ import { PixelBoss } from '../components/PixelBoss';
 
 interface WorldMapScreenProps {
   state: GameState;
+  bossProgress: BossProgressState;
   freeExplore: boolean;
   onToggleFreeExplore: () => void;
   onSelectQuest: (questId: string, variantMode?: boolean) => void;
+  onStartBossBattle: (stageOverride?: BossStageId) => void;
   onGoCharacter: () => void;
   onClickSfx: () => void;
 }
@@ -50,9 +59,11 @@ const TYPE_BADGE: Record<QuestDefinition['type'], string> = {
 
 export const WorldMapScreen: React.FC<WorldMapScreenProps> = ({
   state,
+  bossProgress,
   freeExplore,
   onToggleFreeExplore,
   onSelectQuest,
+  onStartBossBattle,
   onGoCharacter,
   onClickSfx,
 }) => {
@@ -266,8 +277,118 @@ export const WorldMapScreen: React.FC<WorldMapScreenProps> = ({
     );
   };
 
+  const hasMidBossProgress = bossProgress.hasStarted && !bossProgress.mainCleared;
+  const resumeLabel = getResumeStageLabel(bossProgress);
+
   return (
     <div className="space-y-5">
+      {/* 최상단 보스전 전면 진입 카드: 단원·장비·상점보다 [잿불 골렘 도전 / 이어서 도전]이 먼저 보임 */}
+      <div
+        className="pixel-panel p-4 md:p-5 border-2 overflow-hidden relative"
+        style={{
+          borderColor: bossProgress.mainCleared ? 'var(--accent-emerald)' : '#d97a36',
+          background:
+            'radial-gradient(circle at 85% 35%, rgba(255, 134, 46, 0.16), rgba(22, 26, 36, 0.96) 68%)',
+        }}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="font-pixel text-[11px] px-2 py-0.5 rounded inline-flex items-center gap-1"
+                style={{
+                  backgroundColor: bossProgress.mainCleared
+                    ? 'var(--accent-emerald-bg)'
+                    : 'rgba(217, 122, 54, 0.2)',
+                  color: bossProgress.mainCleared ? 'var(--accent-emerald)' : '#ffae63',
+                  border: `1px solid ${bossProgress.mainCleared ? 'var(--accent-emerald)' : '#b5632a'}`,
+                }}
+              >
+                <Flame size={12} />
+                {bossProgress.mainCleared
+                  ? '잿불 골렘 격파 완료'
+                  : hasMidBossProgress
+                  ? '진행 중인 보스전'
+                  : '길드 첫 보스전'}
+              </span>
+              <span className="text-xs text-[var(--text-muted)]">
+                코드 한 줄이 전장을 바꾸는 턴제 퍼즐 보스전
+              </span>
+            </div>
+
+            <h1 className="text-lg md:text-xl font-bold text-[var(--text-main)] leading-snug">
+              {bossProgress.mainCleared
+                ? '잿불 골렘을 쓰러뜨렸어요! 이번엔 변형 방(2 · 4 · 6번)에 도전해 볼까요?'
+                : hasMidBossProgress
+                ? `잿불 골렘 · ${resumeLabel}`
+                : '길드 앞마당을 막은 잿불 골렘이 나타났어요!'}
+            </h1>
+
+            <p className="text-xs sm:text-sm text-[var(--text-sub)] leading-relaxed">
+              {bossProgress.mainCleared
+                ? bossProgress.variantCleanCleared
+                  ? '변형 방까지 연결된 세 개만 정확히 켜서 완벽히 해제했어요! 내 주문을 다시 다듬어 볼 수 있어요.'
+                  : '저장된 내 주문을 그대로 들고 가서, 방어막에 연결된 2 · 4 · 6번 횃불만 골라 켜보세요.'
+                : hasMidBossProgress
+                ? '지난 주문서와 페이즈가 그대로 남아 있어요. 목숨이나 보상 차감 없이 바로 이어서 고칠 수 있어요.'
+                : '설명 대신 바로 전장으로 들어가 빛줄기로 연결된 횃불을 켜고 방어막을 깨뜨려 보세요.'}
+            </p>
+
+            {bossProgress.mainCleared && bossProgress.winningSpell && (
+              <div className="inline-flex items-center gap-2 rounded bg-black/30 border border-white/10 px-2.5 py-1 text-[11px] text-[var(--text-sub)]">
+                <span className="font-pixel text-[var(--accent-gold)]">내 주문</span>
+                <code className="font-mono text-[#ebeef5] truncate max-w-[260px] sm:max-w-[380px]">
+                  {bossProgress.winningSpell.trim().replace(/\n+/g, ' ↵ ')}
+                </code>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
+            {bossProgress.mainCleared ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClickSfx();
+                    onStartBossBattle('variant');
+                  }}
+                  className="pixel-btn pixel-btn-primary px-5 py-3 text-sm font-bold inline-flex items-center justify-center gap-2"
+                >
+                  <Swords size={16} /> 변형 방 도전 (2 · 4 · 6번)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClickSfx();
+                    onStartBossBattle('phase1');
+                  }}
+                  className="pixel-btn px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5"
+                >
+                  <RotateCcw size={13} /> 잿불 골렘 처음부터 다시 도전
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  onClickSfx();
+                  onStartBossBattle();
+                }}
+                className="pixel-btn pixel-btn-primary px-6 py-3.5 text-sm font-bold inline-flex items-center justify-center gap-2"
+              >
+                <Flame size={16} />
+                {hasMidBossProgress ? '이어서 도전' : '잿불 골렘에게 도전'}
+              </button>
+            )}
+
+            <span className="text-[11px] text-[var(--text-muted)] text-center lg:text-right">
+              다음 보스 예고: 서리 거울 기사 (조건문 · 준비 중)
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* 상단 모험가 길드 요약 */}
       <div className="pixel-panel p-4 md:p-5 grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-5 items-center">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">

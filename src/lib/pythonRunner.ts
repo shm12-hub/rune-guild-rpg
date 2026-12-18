@@ -2,6 +2,38 @@ import { ExecutionResult, QuestGradingSpec } from '../types/rpg';
 
 export type RunnerStatus = 'idle' | 'loading' | 'ready' | 'running' | 'error';
 
+export interface BossActionEvent {
+  type: 'ignite' | 'already_lit' | 'out_of_range';
+  target: number;
+  line: number;
+  isLinked: boolean;
+}
+
+export interface BossExecutionError {
+  type: string;
+  message: string;
+  line: number;
+  text?: string;
+}
+
+export interface BossExecutionResult {
+  ok: boolean;
+  events: BossActionEvent[];
+  litTorches: number[];
+  stdout: string;
+  error: BossExecutionError | null;
+  loopLimited: boolean;
+  timedOut?: boolean;
+  stopped?: boolean;
+  durationMs: number;
+}
+
+export interface BossExecutionConfig {
+  torchCount: number;
+  linkedTorches: number[];
+  maxCalls?: number;
+}
+
 type StatusListener = (status: RunnerStatus) => void;
 
 class PythonWorkerRunner {
@@ -10,6 +42,7 @@ class PythonWorkerRunner {
   private listeners = new Set<StatusListener>();
   private reqSeq = 0;
   private activeReject: ((res: ExecutionResult) => void) | null = null;
+  private activeBossReject: ((res: BossExecutionResult) => void) | null = null;
   private activeTimer: number | null = null;
 
   public getStatus(): RunnerStatus {
@@ -74,9 +107,76 @@ class PythonWorkerRunner {
         allTestsPassed: false,
       });
     }
+    if (this.activeBossReject) {
+      const resolveBossStopped = this.activeBossReject;
+      this.activeBossReject = null;
+      resolveBossStopped({
+        ok: false,
+        events: [],
+        litTorches: [],
+        stdout: '',
+        error: null,
+        loopLimited: false,
+        stopped: true,
+        durationMs: 0,
+      });
+    }
     this.setStatus('idle');
     // 다음 실행이 빠르도록 새 워커를 조용히 다시 준비
     this.preload();
+  }
+
+  public executeBoss(
+    code: string,
+    config: BossExecutionConfig,
+    timeoutMs = 5000
+  ): Promise<BossExecutionResult> {
+    const worker = this.ensureWorker();
+    const requestId = ++this.reqSeq;
+    const wasReady = this.status === 'ready';
+    this.setStatus('running');
+
+    return new Promise<BossExecutionResult>((resolve) => {
+      this.activeBossReject = resolve;
+
+      const onMessage = (event: MessageEvent) => {
+        if (event.data?.id !== requestId || event.data?.type !== 'boss_result') return;
+        worker.removeEventListener('message', onMessage);
+        if (this.activeTimer !== null) {
+          window.clearTimeout(this.activeTimer);
+          this.activeTimer = null;
+        }
+        this.activeBossReject = null;
+        this.setStatus('ready');
+        resolve(event.data.result as BossExecutionResult);
+      };
+
+      worker.addEventListener('message', onMessage);
+
+      const effectiveTimeout = !wasReady ? Math.max(timeoutMs, 30000) : timeoutMs;
+      this.activeTimer = window.setTimeout(() => {
+        worker.removeEventListener('message', onMessage);
+        if (this.worker) {
+          this.worker.terminate();
+          this.worker = null;
+        }
+        this.activeBossReject = null;
+        this.setStatus('idle');
+        this.preload();
+        resolve({
+          ok: false,
+          events: [],
+          litTorches: [],
+          stdout: '',
+          error: null,
+          loopLimited: false,
+          timedOut: true,
+          durationMs: effectiveTimeout,
+        });
+      }, effectiveTimeout);
+
+      worker.postMessage({ id: requestId, type: 'boss_execute', code, config });
+    });
   }
 
   public execute(

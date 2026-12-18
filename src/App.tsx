@@ -11,6 +11,7 @@ import {
   Cloud,
   Gift,
   LogIn,
+  Flame,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -46,16 +47,25 @@ import { PrivateAuthGate } from './components/PrivateAuthGate';
 import { ChestModal } from './components/ChestModal';
 import { playSfx, SoundEffectType } from './lib/sound';
 import { WorldMapScreen } from './screens/WorldMapScreen';
+import { BossBattleScreen } from './screens/BossBattleScreen';
 import { QuestScreen } from './screens/QuestScreen';
 import { CharacterScreen } from './screens/CharacterScreen';
 import { ShopScreen } from './screens/ShopScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { RecordsScreen } from './screens/RecordsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import {
+  BossProgressState,
+  BossStageId,
+  EMBER_GOLEM_STAGES,
+  loadBossProgress,
+  saveBossProgress,
+} from './lib/bossBattleEngine';
 
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'worldmap', label: '월드맵', icon: <Map size={15} /> },
-  { id: 'quest', label: '퀘스트', icon: <ScrollText size={15} /> },
+  { id: 'worldmap', label: '길드', icon: <Map size={15} /> },
+  { id: 'boss', label: '보스전', icon: <Flame size={15} /> },
+  { id: 'quest', label: '수련장', icon: <ScrollText size={15} /> },
   { id: 'character', label: '캐릭터', icon: <User size={15} /> },
   { id: 'shop', label: '상점', icon: <ShoppingBag size={15} /> },
   { id: 'review', label: '복습', icon: <RotateCcw size={15} /> },
@@ -65,6 +75,8 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
 
 export default function App() {
   const [state, setState] = useState<GameState>(() => loadLocalState());
+  const [bossProgress, setBossProgress] = useState<BossProgressState>(() => loadBossProgress());
+  const [cameFromBossBattle, setCameFromBossBattle] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<NavTab>('worldmap');
   const [activeQuestId, setActiveQuestId] = useState<string>('1-1');
   const [questVariantMode, setQuestVariantMode] = useState<boolean>(false);
@@ -78,6 +90,11 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<string>('로컬 자동 저장 중');
   const syncTimerRef = useRef<number | null>(null);
+
+  // 보스전 진행 상태 로컬 자동 저장 (같은 브라우저에서 이어하기)
+  useEffect(() => {
+    saveBossProgress(bossProgress);
+  }, [bossProgress]);
 
   // DOM 테마 / 글자 크기 / 모션 설정 반영
   useEffect(() => {
@@ -140,10 +157,28 @@ export default function App() {
     [state.settings.soundEnabled, state.settings.soundVolume]
   );
 
-  const handleOpenQuest = (questId: string, variantMode = false) => {
+  const handleOpenQuest = (questId: string, variantMode = false, fromBoss = false) => {
     setActiveQuestId(questId);
     setQuestVariantMode(variantMode);
+    setCameFromBossBattle(fromBoss);
     setActiveTab('quest');
+  };
+
+  const handleStartBossBattle = (stageOverride?: BossStageId) => {
+    if (stageOverride) {
+      setBossProgress((prev) => ({
+        ...prev,
+        hasStarted: true,
+        currentStage: stageOverride,
+        codeByStage:
+          stageOverride === 'variant' && prev.winningSpell && !prev.variantCleared
+            ? { ...prev.codeByStage, variant: prev.winningSpell }
+            : prev.codeByStage,
+        updatedAt: new Date().toISOString(),
+      }));
+    }
+    setCameFromBossBattle(false);
+    setActiveTab('boss');
   };
 
   const handleDraftChange = (questId: string, draftCode: string) => {
@@ -386,11 +421,23 @@ export default function App() {
         {activeTab === 'worldmap' && (
           <WorldMapScreen
             state={state}
+            bossProgress={bossProgress}
             freeExplore={freeExplore}
             onToggleFreeExplore={() => setFreeExplore((v) => !v)}
             onSelectQuest={handleOpenQuest}
+            onStartBossBattle={handleStartBossBattle}
             onGoCharacter={() => setActiveTab('character')}
             onClickSfx={() => triggerSfx('click')}
+          />
+        )}
+
+        {activeTab === 'boss' && (
+          <BossBattleScreen
+            state={state}
+            bossProgress={bossProgress}
+            onUpdateBossProgress={setBossProgress}
+            onBackToGuild={() => setActiveTab('worldmap')}
+            onOpenPracticeQuest={(qid) => handleOpenQuest(qid, false, true)}
           />
         )}
 
@@ -400,14 +447,28 @@ export default function App() {
             quest={activeQuest}
             freeExplore={freeExplore}
             initialVariantMode={questVariantMode}
-            onBackToMap={() => setActiveTab('worldmap')}
-            onSelectQuest={handleOpenQuest}
+            onBackToMap={() => {
+              setCameFromBossBattle(false);
+              setActiveTab('worldmap');
+            }}
+            onSelectQuest={(qid, vm) => handleOpenQuest(qid, vm, cameFromBossBattle)}
             onDraftChange={handleDraftChange}
             onHintOpened={handleHintOpened}
             onToggleManualReview={handleToggleManualReview}
             onSubmitResult={handleSubmitQuest}
             onGoCharacter={() => setActiveTab('character')}
             onOpenChestVault={handleOpenChestVault}
+            bossReturnBanner={
+              cameFromBossBattle
+                ? {
+                    stageLabel: EMBER_GOLEM_STAGES[bossProgress.currentStage].title,
+                    onReturnToBoss: () => {
+                      setCameFromBossBattle(false);
+                      setActiveTab('boss');
+                    },
+                  }
+                : null
+            }
             onPlaySfx={triggerSfx}
           />
         )}
