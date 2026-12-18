@@ -312,6 +312,178 @@ def _run_boss_code(user_code, config_json):
         "error": err_info,
         "loopLimited": loop_limited,
     }, ensure_ascii=False)
+
+def _run_commission_code(user_code, mode, payload_json):
+    import inspect
+    payload = json.loads(payload_json) if payload_json else {}
+    stdout_buf = io.StringIO()
+    err_info = None
+    data = {}
+
+    def _capture_err(exc):
+        if isinstance(exc, SyntaxError):
+            return {
+                "type": type(exc).__name__,
+                "message": exc.msg or str(exc),
+                "line": int(exc.lineno or 1),
+            }
+        tb = traceback.extract_tb(exc.__traceback__)
+        user_line = 1
+        for fr in reversed(tb):
+            if fr.filename == "<commission.py>":
+                user_line = int(fr.lineno or 1)
+                break
+        return {
+            "type": type(exc).__name__,
+            "message": str(exc),
+            "line": user_line,
+        }
+
+    try:
+        compiled = compile(user_code, "<commission.py>", "exec")
+        if mode == "py_registry":
+            ns = {}
+            with redirect_stdout(stdout_buf):
+                exec(compiled, ns, ns)
+            name_val = ns.get("name", None)
+            level_val = ns.get("level", None)
+            ready_val = ns.get("ready", None)
+            data = {
+                "hasName": "name" in ns,
+                "name": name_val if isinstance(name_val, str) else (str(name_val) if name_val is not None else None),
+                "nameIsStr": isinstance(name_val, str) and len(name_val.strip()) > 0,
+                "hasLevel": "level" in ns,
+                "level": level_val if (isinstance(level_val, int) and not isinstance(level_val, bool)) else None,
+                "levelRaw": repr(level_val) if "level" in ns else None,
+                "levelIsInt": isinstance(level_val, int) and not isinstance(level_val, bool) and level_val >= 1,
+                "hasReady": "ready" in ns,
+                "ready": ready_val if isinstance(ready_val, bool) else None,
+                "readyRaw": repr(ready_val) if "ready" in ns else None,
+                "readyIsBool": isinstance(ready_val, bool),
+            }
+
+        elif mode == "py_mine_cart":
+            cargos = list(payload.get("cargos") or ["철광석", "석탄", "수정"])
+            loaded = []
+            def load(item):
+                if len(loaded) >= 30:
+                    raise RuntimeError("수레 적재가 너무 많이 반복됐어요 (최대 30회)")
+                loaded.append(str(item))
+            ns = {"cargos": list(cargos), "load": load}
+            with redirect_stdout(stdout_buf):
+                exec(compiled, ns, ns)
+            data = {
+                "expected": cargos,
+                "loaded": loaded,
+            }
+
+        elif mode == "py_patrol":
+            ns = {}
+            with redirect_stdout(stdout_buf):
+                exec(compiled, ns, ns)
+            fn = ns.get("decide")
+            if not callable(fn):
+                data = {"hasFunction": False, "turns": []}
+            else:
+                sig = inspect.signature(fn)
+                param_count = len(sig.parameters)
+                intents = list(payload.get("intents") or ["charge", "open", "guard", "open"])
+                has_counter_shield = bool(payload.get("hasCounterShield", False))
+                can_counter = False
+                turns = []
+                hero_hp = 3
+                enemy_hp = 2
+                used_counter = False
+                for idx_t, intent in enumerate(intents):
+                    if hero_hp <= 0 or enemy_hp <= 0:
+                        break
+                    cc_before = can_counter
+                    if param_count >= 2:
+                        action = fn(intent, cc_before)
+                    else:
+                        action = fn(intent)
+                    action_str = str(action).strip().lower() if action is not None else "none"
+                    outcome = ""
+                    can_counter = False
+                    if action_str == "counter":
+                        if has_counter_shield and cc_before:
+                            enemy_hp = max(0, enemy_hp - 2)
+                            used_counter = True
+                            outcome = "방패 반격 성공! 돌갑옷을 단번에 부쉈어요 (-2 HP)"
+                        else:
+                            if intent == "charge":
+                                hero_hp = max(0, hero_hp - 1)
+                                outcome = "반격 준비가 안 된 상태에서 돌진을 맞았어요 (-1 HP)"
+                            else:
+                                outcome = "반격 조건이 맞지 않아 빗나갔어요"
+                    elif intent == "charge":
+                        if action_str == "defend":
+                            if has_counter_shield:
+                                can_counter = True
+                                outcome = "돌진 방어 성공! 다음 턴 방패 반격 가능"
+                            else:
+                                outcome = "돌진 방어 성공! 피해를 막았어요"
+                        else:
+                            hero_hp = max(0, hero_hp - 1)
+                            outcome = "돌진을 막지 못해 피해를 입었어요 (-1 HP)"
+                    elif intent == "open":
+                        if action_str == "attack":
+                            enemy_hp = max(0, enemy_hp - 1)
+                            outcome = "열린 갑옷 틈에 공격 명중! (-1 HP)"
+                        else:
+                            outcome = "공격 기회를 놓쳤어요"
+                    else:
+                        if action_str == "wait":
+                            outcome = "방어 태세를 보며 침착하게 대기했어요"
+                        elif action_str == "attack":
+                            hero_hp = max(0, hero_hp - 1)
+                            outcome = "단단한 갑옷에 공격이 튕겨 반격을 맞았어요 (-1 HP)"
+                        else:
+                            outcome = "방어 자세로 턴을 넘겼어요"
+                    turns.append({
+                        "turn": idx_t + 1,
+                        "enemyIntent": intent,
+                        "canCounterBefore": cc_before,
+                        "playerAction": action_str,
+                        "outcome": outcome,
+                        "heroHp": hero_hp,
+                        "enemyHp": enemy_hp,
+                    })
+                data = {
+                    "hasFunction": True,
+                    "turns": turns,
+                    "heroHp": hero_hp,
+                    "enemyHp": enemy_hp,
+                    "won": enemy_hp <= 0 and hero_hp > 0,
+                    "usedCounter": used_counter,
+                }
+
+        elif mode == "py_mining_report":
+            records = [tuple(r) for r in (payload.get("records") or [["북부", 40], ["동부", 25], ["북부", 35], ["남부", 60], ["동부", 50]])]
+            ns = {"records": list(records)}
+            with redirect_stdout(stdout_buf):
+                exec(compiled, ns, ns)
+            totals = ns.get("totals")
+            ranking = ns.get("ranking")
+            clean_totals = {}
+            if isinstance(totals, dict):
+                for k, v in totals.items():
+                    if isinstance(v, (int, float)) and not isinstance(v, bool):
+                        clean_totals[str(k)] = v
+            clean_ranking = [str(x) for x in ranking] if isinstance(ranking, (list, tuple)) else []
+            data = {
+                "totals": clean_totals,
+                "ranking": clean_ranking,
+            }
+    except Exception as exc:
+        err_info = _capture_err(exc)
+
+    return json.dumps({
+        "ok": err_info is None,
+        "data": data,
+        "stdout": stdout_buf.getvalue(),
+        "error": err_info,
+    }, ensure_ascii=False)
 `;
 
 let harnessReady = false;
@@ -343,6 +515,39 @@ self.onmessage = async (event) => {
       self.postMessage({ id, type: 'preloaded', ok: true });
     } catch (err) {
       self.postMessage({ id, type: 'preloaded', ok: false, error: String(err) });
+    }
+    return;
+  }
+
+  if (type === 'commission_execute') {
+    const startedAt = performance.now();
+    try {
+      const py = await ensurePyodide();
+      if (!harnessReady) {
+        await py.runPythonAsync(HARNESS_PYTHON);
+        harnessReady = true;
+      }
+      py.globals.set('__rg_comm_code', code);
+      py.globals.set('__rg_comm_mode', event.data.mode || '');
+      py.globals.set('__rg_comm_payload', JSON.stringify(event.data.payload || {}));
+      const rawJson = await py.runPythonAsync(
+        '_run_commission_code(__rg_comm_code, __rg_comm_mode, __rg_comm_payload)'
+      );
+      const parsed = JSON.parse(rawJson);
+      parsed.durationMs = Math.round(performance.now() - startedAt);
+      self.postMessage({ id, type: 'commission_result', result: parsed });
+    } catch (err) {
+      self.postMessage({
+        id,
+        type: 'commission_result',
+        result: {
+          ok: false,
+          data: {},
+          stdout: '',
+          error: { type: 'WorkerError', message: String(err), line: 1 },
+          durationMs: Math.round(performance.now() - startedAt),
+        },
+      });
     }
     return;
   }

@@ -1,17 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Map,
-  ScrollText,
-  User,
-  ShoppingBag,
   RotateCcw,
-  BarChart3,
+  User,
   Settings,
   Coins,
   Cloud,
   Gift,
   LogIn,
-  Flame,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -19,10 +15,10 @@ import {
   EquippedLoadout,
   GameState,
   ItemCategory,
-  NavTab,
   QuestDefinition,
 } from './types/rpg';
 import { ALL_QUESTS, QUEST_MAP } from './data/quests';
+import { COMMISSION_MAP, CommissionDefinition } from './data/commissions';
 import {
   applyQuestSubmission,
   buyNormalChest,
@@ -38,6 +34,21 @@ import {
   updateAppSettings,
 } from './lib/gameLogic';
 import {
+  getCommissionRecord,
+  GuildCommissionState,
+  isCommissionUnlocked,
+  loadCommissionState,
+  recalculateUnlocks,
+  saveCommissionState,
+  ShieldType,
+} from './lib/commissionState';
+import {
+  BossProgressState,
+  EMBER_GOLEM_STAGES,
+  loadBossProgress,
+  saveBossProgress,
+} from './lib/bossBattleEngine';
+import {
   getCurrentUser,
   isSupabaseConfigured,
   pullStateFromCloud,
@@ -46,41 +57,37 @@ import {
 import { PrivateAuthGate } from './components/PrivateAuthGate';
 import { ChestModal } from './components/ChestModal';
 import { playSfx, SoundEffectType } from './lib/sound';
-import { WorldMapScreen } from './screens/WorldMapScreen';
+import { GuildScreen } from './screens/GuildScreen';
+import { CommissionScreen } from './screens/CommissionScreen';
 import { BossBattleScreen } from './screens/BossBattleScreen';
 import { QuestScreen } from './screens/QuestScreen';
-import { CharacterScreen } from './screens/CharacterScreen';
-import { ShopScreen } from './screens/ShopScreen';
-import { ReviewScreen } from './screens/ReviewScreen';
-import { RecordsScreen } from './screens/RecordsScreen';
+import { ReviewHubScreen } from './screens/ReviewHubScreen';
+import { CharacterHubScreen, CharacterSubTab } from './screens/CharacterHubScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
-import {
-  BossProgressState,
-  BossStageId,
-  EMBER_GOLEM_STAGES,
-  loadBossProgress,
-  saveBossProgress,
-} from './lib/bossBattleEngine';
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'worldmap', label: '길드', icon: <Map size={15} /> },
-  { id: 'boss', label: '보스전', icon: <Flame size={15} /> },
-  { id: 'quest', label: '수련장', icon: <ScrollText size={15} /> },
-  { id: 'character', label: '캐릭터', icon: <User size={15} /> },
-  { id: 'shop', label: '상점', icon: <ShoppingBag size={15} /> },
+type MainMenu = 'guild' | 'review' | 'character' | 'settings';
+
+const MAIN_NAV_ITEMS: { id: 'guild' | 'review' | 'character'; label: string; icon: React.ReactNode }[] = [
+  { id: 'guild', label: '길드', icon: <Map size={15} /> },
   { id: 'review', label: '복습', icon: <RotateCcw size={15} /> },
-  { id: 'records', label: '학습 기록', icon: <BarChart3 size={15} /> },
-  { id: 'settings', label: '설정', icon: <Settings size={15} /> },
+  { id: 'character', label: '캐릭터', icon: <User size={15} /> },
 ];
 
 export default function App() {
   const [state, setState] = useState<GameState>(() => loadLocalState());
   const [bossProgress, setBossProgress] = useState<BossProgressState>(() => loadBossProgress());
-  const [cameFromBossBattle, setCameFromBossBattle] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<NavTab>('worldmap');
-  const [activeQuestId, setActiveQuestId] = useState<string>('1-1');
-  const [questVariantMode, setQuestVariantMode] = useState<boolean>(false);
-  const [freeExplore, setFreeExplore] = useState<boolean>(false);
+  const [commissionState, setCommissionState] = useState<GuildCommissionState>(() => {
+    const bp = loadBossProgress();
+    return loadCommissionState(bp.mainCleared, bp.winningSpell);
+  });
+
+  const [mainMenu, setMainMenu] = useState<MainMenu>('guild');
+  const [activeCommissionId, setActiveCommissionId] = useState<string | null>(null);
+  const [activePracticeQuestId, setActivePracticeQuestId] = useState<string | null>(null);
+  const [practiceVariantMode, setPracticeVariantMode] = useState<boolean>(false);
+  const [returnToCommissionId, setReturnToCommissionId] = useState<string | null>(null);
+  const [characterInitialSubTab, setCharacterInitialSubTab] = useState<CharacterSubTab>('wardrobe');
+
   const [chestModalOpen, setChestModalOpen] = useState<boolean>(false);
   const [chestModalInitialType, setChestModalInitialType] = useState<ChestType | undefined>(
     undefined
@@ -91,10 +98,42 @@ export default function App() {
   const [cloudSyncStatus, setCloudSyncStatus] = useState<string>('로컬 자동 저장 중');
   const syncTimerRef = useRef<number | null>(null);
 
-  // 보스전 진행 상태 로컬 자동 저장 (같은 브라우저에서 이어하기)
+  // 보스전 · 의뢰판 상태 로컬 자동 저장
   useEffect(() => {
     saveBossProgress(bossProgress);
   }, [bossProgress]);
+
+  useEffect(() => {
+    saveCommissionState(commissionState);
+  }, [commissionState]);
+
+  // 잿불 골렘 본편 격파 시 정식 의뢰(py-ember-golem) 완료 + 해금 자동 동기화
+  useEffect(() => {
+    if (!bossProgress.mainCleared) return;
+    setCommissionState((prev) => {
+      if (prev.records['py-ember-golem']?.completed) return prev;
+      const now = new Date().toISOString();
+      const next: GuildCommissionState = {
+        ...prev,
+        records: {
+          ...prev.records,
+          'py-ember-golem': {
+            ...getCommissionRecord(prev, 'py-ember-golem'),
+            completed: true,
+            draftCode: bossProgress.winningSpell ?? 'for i in range(1, 7):\n    ignite(i)\n',
+            lastPassedCode: bossProgress.winningSpell ?? 'for i in range(1, 7):\n    ignite(i)\n',
+            firstClearedAt: now,
+            rewardGranted: true,
+            attempts: Math.max(1, prev.records['py-ember-golem']?.attempts ?? 0),
+            variantCleared: bossProgress.variantCleared,
+            updatedAt: now,
+          },
+        },
+        updatedAt: now,
+      };
+      return recalculateUnlocks(next);
+    });
+  }, [bossProgress.mainCleared, bossProgress.variantCleared, bossProgress.winningSpell]);
 
   // DOM 테마 / 글자 크기 / 모션 설정 반영
   useEffect(() => {
@@ -104,7 +143,7 @@ export default function App() {
     root.setAttribute('data-reduced-motion', String(state.settings.reducedMotion));
   }, [state.settings]);
 
-  // 상태 변경 시 로컬 저장 + 클라우드 디바운스 동기화 (초기 복원 완료 후에만 업로드!)
+  // 상태 변경 시 로컬 저장 + 클라우드 디바운스 동기화
   useEffect(() => {
     saveLocalState(state);
 
@@ -123,9 +162,7 @@ export default function App() {
   }, [state, cloudUserEmail, cloudHydrated]);
 
   const refreshCloudSession = useCallback(async () => {
-    if (!isSupabaseConfigured()) {
-      return;
-    }
+    if (!isSupabaseConfigured()) return;
     setCloudHydrated(false);
     const user = await getCurrentUser();
     if (user) {
@@ -157,30 +194,106 @@ export default function App() {
     [state.settings.soundEnabled, state.settings.soundVolume]
   );
 
-  const handleOpenQuest = (questId: string, variantMode = false, fromBoss = false) => {
-    setActiveQuestId(questId);
-    setQuestVariantMode(variantMode);
-    setCameFromBossBattle(fromBoss);
-    setActiveTab('quest');
+  // 정식 의뢰 열기 (잠금 규칙 일관 적용)
+  const handleOpenCommission = (commissionId: string) => {
+    if (!isCommissionUnlocked(commissionState, commissionId)) return;
+    setCommissionState((prev) => ({
+      ...prev,
+      lastActiveCommissionId: commissionId,
+      updatedAt: new Date().toISOString(),
+    }));
+    setActiveCommissionId(commissionId);
+    setActivePracticeQuestId(null);
+    setReturnToCommissionId(null);
+    setMainMenu('guild');
   };
 
-  const handleStartBossBattle = (stageOverride?: BossStageId) => {
-    if (stageOverride) {
-      setBossProgress((prev) => ({
+  // 복습 / 개념별 연습 문제 열기 (정식 난이도 해금과 분리)
+  const handleOpenPracticeQuest = (
+    questId: string,
+    variantMode = false,
+    fromCommissionId: string | null = null
+  ) => {
+    setActivePracticeQuestId(questId);
+    setPracticeVariantMode(variantMode);
+    setReturnToCommissionId(fromCommissionId);
+    setMainMenu('review');
+  };
+
+  const handleCommissionDraftChange = (commissionId: string, draftCode: string) => {
+    setCommissionState((prev) => {
+      const rec = getCommissionRecord(prev, commissionId);
+      return {
         ...prev,
-        hasStarted: true,
-        currentStage: stageOverride,
-        codeByStage:
-          stageOverride === 'variant' && prev.winningSpell && !prev.variantCleared
-            ? { ...prev.codeByStage, variant: prev.winningSpell }
-            : prev.codeByStage,
+        lastActiveCommissionId: commissionId,
+        records: {
+          ...prev.records,
+          [commissionId]: {
+            ...rec,
+            draftCode,
+            updatedAt: new Date().toISOString(),
+          },
+        },
         updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleCompleteCommission = (
+    commission: CommissionDefinition,
+    code: string,
+    isVariant: boolean
+  ) => {
+    const prevRec = getCommissionRecord(commissionState, commission.id);
+    const prevUnlockedTier = commissionState.unlockedTierBySubject[commission.subject] ?? 1;
+    const prevAnyCompleted = Object.values(commissionState.records).some((r) => r.completed);
+    const firstReward = !prevRec.rewardGranted;
+    const now = new Date().toISOString();
+
+    const updated = recalculateUnlocks({
+      ...commissionState,
+      lastActiveCommissionId: commission.id,
+      records: {
+        ...commissionState.records,
+        [commission.id]: {
+          ...prevRec,
+          completed: true,
+          draftCode: code,
+          lastPassedCode: code,
+          firstClearedAt: prevRec.firstClearedAt ?? now,
+          rewardGranted: true,
+          attempts: prevRec.attempts + 1,
+          variantCleared: prevRec.variantCleared || isVariant,
+          updatedAt: now,
+        },
+      },
+      blacksmith: {
+        ...commissionState.blacksmith,
+        unlockNoticeSeen: prevAnyCompleted ? commissionState.blacksmith.unlockNoticeSeen : true,
+      },
+      updatedAt: now,
+    });
+
+    setCommissionState(updated);
+
+    if (firstReward) {
+      setState((prev) => ({
+        ...prev,
+        xp: prev.xp + commission.rewardXp,
+        coins: prev.coins + commission.rewardCoins,
+        updatedAt: now,
       }));
     }
-    setCameFromBossBattle(false);
-    setActiveTab('boss');
+
+    const newUnlockedTier = updated.unlockedTierBySubject[commission.subject] ?? 1;
+    return {
+      firstReward,
+      unlockedNextTier: newUnlockedTier > prevUnlockedTier ? newUnlockedTier : null,
+      blacksmithNewlyOpened: !prevAnyCompleted && !commissionState.blacksmith.counterShieldUnlocked,
+    };
   };
 
+  // 기존 720문제 드래프트/힌트/제출 핸들러 (개념별 연습 · 복습 · linked_quest 의뢰 공용)
   const handleDraftChange = (questId: string, draftCode: string) => {
     const quest = QUEST_MAP[questId];
     if (!quest) return;
@@ -251,10 +364,14 @@ export default function App() {
       isVariant: boolean;
       isExecutionError: boolean;
       feedback: string;
-    }
+    },
+    linkedCommission?: CommissionDefinition | null
   ): SubmissionOutcome => {
     const outcome = applyQuestSubmission(state, quest, params);
     setState(outcome.nextState);
+    if (params.passed && linkedCommission) {
+      handleCompleteCommission(linkedCommission, params.code, params.isVariant);
+    }
     return outcome;
   };
 
@@ -276,9 +393,7 @@ export default function App() {
 
   const handlePurchase = (itemId: string) => {
     const res = purchaseCosmeticItem(state, itemId);
-    if (res.ok) {
-      setState(res.nextState);
-    }
+    if (res.ok) setState(res.nextState);
     return { ok: res.ok, reason: res.reason, bonusUnlocked: res.bonusUnlocked };
   };
 
@@ -293,18 +408,38 @@ export default function App() {
 
   const handleOpenChest = (chestType: ChestType) => {
     const res = openTreasureChest(state, chestType);
-    if (res.ok) {
-      setState(res.nextState);
-    }
+    if (res.ok) setState(res.nextState);
     return { ok: res.ok, reason: res.reason, result: res.result };
   };
 
   const handleBuyNormalChest = () => {
     const res = buyNormalChest(state);
-    if (res.ok) {
-      setState(res.nextState);
-    }
+    if (res.ok) setState(res.nextState);
     return { ok: res.ok, reason: res.reason };
+  };
+
+  const handleUnlockCounterShield = () => {
+    setCommissionState((prev) => ({
+      ...prev,
+      blacksmith: {
+        ...prev.blacksmith,
+        counterShieldUnlocked: true,
+        equippedShield: 'counter_shield',
+        unlockNoticeSeen: true,
+      },
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleEquipShield = (shield: ShieldType) => {
+    setCommissionState((prev) => ({
+      ...prev,
+      blacksmith: {
+        ...prev.blacksmith,
+        equippedShield: shield,
+      },
+      updatedAt: new Date().toISOString(),
+    }));
   };
 
   const totalChests = getTotalChestCount(state.chests);
@@ -314,11 +449,18 @@ export default function App() {
     return p && (p.status === 'needs_review' || p.manualReviewFlag || p.status === 'assisted_clear');
   }).length;
 
-  const activeQuest = QUEST_MAP[activeQuestId] ?? ALL_QUESTS[0];
+  const activeCommission = activeCommissionId ? COMMISSION_MAP[activeCommissionId] ?? null : null;
+  const linkedQuest =
+    activeCommission?.kind === 'linked_quest' && activeCommission.linkedQuestId
+      ? QUEST_MAP[activeCommission.linkedQuestId] ?? null
+      : null;
+  const practiceQuest = activePracticeQuestId
+    ? QUEST_MAP[activePracticeQuestId] ?? ALL_QUESTS[0]
+    : null;
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* 상단 고정 길드 네비게이션 바 */}
+      {/* 상단 고정 네비게이션: 메인 메뉴 3개(길드 · 복습 · 캐릭터) + 우측 설정 톱니 */}
       <header className="sticky top-0 z-30 border-b-2 border-[var(--border-pixel)] bg-[var(--bg-panel)]/95 backdrop-blur">
         <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
           {/* 브랜드 타이틀 */}
@@ -326,7 +468,9 @@ export default function App() {
             className="flex items-center gap-2.5 text-left"
             onClick={() => {
               triggerSfx('click');
-              setActiveTab('worldmap');
+              setActiveCommissionId(null);
+              setActivePracticeQuestId(null);
+              setMainMenu('guild');
             }}
           >
             <div className="w-8 h-8 rounded bg-[var(--accent-gold)] text-[#1a160f] font-pixel font-bold text-xs flex items-center justify-center border-2 border-[#f3d287]">
@@ -334,22 +478,31 @@ export default function App() {
             </div>
             <div>
               <div className="font-pixel text-sm leading-none tracking-wide">PyRPG</div>
-              <div className="text-[10px] text-[var(--text-muted)] mt-0.5">PR · Coding RPG</div>
+              <div className="text-[10px] text-[var(--text-muted)] mt-0.5">Coding RPG</div>
             </div>
           </button>
 
-          {/* 7개 메인 탭 */}
-          <nav className="flex items-center gap-1 overflow-x-auto py-0.5" aria-label="주요 메뉴">
-            {NAV_ITEMS.map((item) => {
-              const active = activeTab === item.id;
+          {/* 3개 핵심 메인 메뉴: 길드 · 복습 · 캐릭터 */}
+          <nav className="flex items-center gap-1.5" aria-label="주요 메뉴">
+            {MAIN_NAV_ITEMS.map((item) => {
+              const active = mainMenu === item.id;
               return (
                 <button
                   key={item.id}
                   onClick={() => {
                     triggerSfx('click');
-                    setActiveTab(item.id);
+                    if (item.id === 'guild') {
+                      setActiveCommissionId(null);
+                    }
+                    if (item.id === 'review') {
+                      setActivePracticeQuestId(null);
+                    }
+                    if (item.id === 'character') {
+                      setCharacterInitialSubTab('wardrobe');
+                    }
+                    setMainMenu(item.id);
                   }}
-                  className="px-2.5 py-1.5 rounded text-xs font-semibold flex items-center gap-1.5 shrink-0 border-2 transition-colors"
+                  className="px-3.5 py-1.5 rounded text-xs font-semibold flex items-center gap-1.5 shrink-0 border-2 transition-colors"
                   style={{
                     borderColor: active ? 'var(--accent-gold)' : 'transparent',
                     backgroundColor: active ? 'var(--accent-gold-bg)' : 'transparent',
@@ -368,24 +521,19 @@ export default function App() {
             })}
           </nav>
 
-          {/* 우측 미니 상태 (보물 상자 · LV · 코인 · 동기화) */}
+          {/* 우측 미니 상태 + 설정 톱니바퀴 */}
           <div className="flex items-center gap-2 text-xs">
             <button
               onClick={() => {
                 triggerSfx('click');
                 handleOpenChestVault();
               }}
-              className="font-pixel px-2.5 py-1 rounded border-2 inline-flex items-center gap-1.5 transition-colors"
-              style={{
-                borderColor: totalChests > 0 ? 'var(--accent-gold)' : 'var(--border-pixel)',
-                backgroundColor: totalChests > 0 ? 'var(--accent-gold-bg)' : 'var(--bg-card)',
-                color: totalChests > 0 ? 'var(--accent-gold)' : 'var(--text-sub)',
-              }}
+              className="hidden sm:inline-flex font-pixel px-2 py-1 rounded border border-[var(--border-pixel)] bg-[var(--bg-card)] text-[var(--text-sub)] items-center gap-1 hover:border-[var(--accent-gold)]"
               title="보물 상자 개봉실 열기"
             >
-              <Gift size={13} /> 상자 {totalChests}
+              <Gift size={13} /> {totalChests}
             </button>
-            <span className="hidden xl:inline-block font-pixel px-2 py-1 rounded bg-[var(--accent-arcane-bg)] text-[var(--accent-arcane)]">
+            <span className="hidden lg:inline-block font-pixel px-2 py-1 rounded bg-[var(--accent-arcane-bg)] text-[var(--accent-arcane)]">
               LV.{levelInfo.level}
             </span>
             <span className="hidden sm:inline-flex font-pixel px-2 py-1 rounded bg-[var(--accent-gold-bg)] text-[var(--accent-gold)] items-center gap-1">
@@ -405,66 +553,157 @@ export default function App() {
                     triggerSfx('click');
                     setAuthModalOpen(true);
                   }}
-                  className="pixel-btn px-2.5 py-1 text-xs inline-flex items-center gap-1"
-                  title="로그인하여 PC · iPad 클라우드 동기화 켜기"
+                  className="pixel-btn px-2 py-1 text-xs inline-flex items-center gap-1"
+                  title="로그인하여 클라우드 동기화 켜기"
                 >
-                  <LogIn size={13} /> 로그인
+                  <LogIn size={13} /> <span className="hidden sm:inline">로그인</span>
                 </button>
               )
             )}
+            <button
+              onClick={() => {
+                triggerSfx('click');
+                setMainMenu((cur) => (cur === 'settings' ? 'guild' : 'settings'));
+              }}
+              className="p-1.5 rounded border-2 transition-colors"
+              style={{
+                borderColor: mainMenu === 'settings' ? 'var(--accent-gold)' : 'var(--border-pixel)',
+                backgroundColor:
+                  mainMenu === 'settings' ? 'var(--accent-gold-bg)' : 'var(--bg-card)',
+                color: mainMenu === 'settings' ? 'var(--accent-gold)' : 'var(--text-sub)',
+              }}
+              title="설정"
+              aria-label="설정"
+            >
+              <Settings size={15} />
+            </button>
           </div>
         </div>
       </header>
 
-      {/* 메인 콘텐츠 컨테이너 */}
+      {/* 메인 콘텐츠 */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-5">
-        {activeTab === 'worldmap' && (
-          <WorldMapScreen
-            state={state}
-            bossProgress={bossProgress}
-            freeExplore={freeExplore}
-            onToggleFreeExplore={() => setFreeExplore((v) => !v)}
-            onSelectQuest={handleOpenQuest}
-            onStartBossBattle={handleStartBossBattle}
-            onGoCharacter={() => setActiveTab('character')}
+        {/* 1. 길드 (의뢰판 -> 의뢰 실행) */}
+        {mainMenu === 'guild' && !activeCommission && (
+          <GuildScreen
+            commissionState={commissionState}
+            onOpenCommission={handleOpenCommission}
             onClickSfx={() => triggerSfx('click')}
           />
         )}
 
-        {activeTab === 'boss' && (
+        {mainMenu === 'guild' && activeCommission?.kind === 'py_ember_golem' && (
           <BossBattleScreen
             state={state}
             bossProgress={bossProgress}
             onUpdateBossProgress={setBossProgress}
-            onBackToGuild={() => setActiveTab('worldmap')}
-            onOpenPracticeQuest={(qid) => handleOpenQuest(qid, false, true)}
+            onBackToGuild={() => setActiveCommissionId(null)}
+            onOpenPracticeQuest={(qid) => handleOpenPracticeQuest(qid, false, 'py-ember-golem')}
           />
         )}
 
-        {activeTab === 'quest' && (
+        {mainMenu === 'guild' && activeCommission && activeCommission.kind === 'linked_quest' && linkedQuest && (
           <QuestScreen
             state={state}
-            quest={activeQuest}
-            freeExplore={freeExplore}
-            initialVariantMode={questVariantMode}
-            onBackToMap={() => {
-              setCameFromBossBattle(false);
-              setActiveTab('worldmap');
-            }}
-            onSelectQuest={(qid, vm) => handleOpenQuest(qid, vm, cameFromBossBattle)}
+            quest={linkedQuest}
+            freeExplore={true}
+            initialVariantMode={false}
+            hideMonsterArena={!activeCommission.isCombat}
+            hideChestPrompt={true}
+            backButtonLabel="길드로"
+            onBackToMap={() => setActiveCommissionId(null)}
+            onSelectQuest={(qid, vm) => handleOpenPracticeQuest(qid, vm, activeCommission.id)}
             onDraftChange={handleDraftChange}
             onHintOpened={handleHintOpened}
             onToggleManualReview={handleToggleManualReview}
-            onSubmitResult={handleSubmitQuest}
-            onGoCharacter={() => setActiveTab('character')}
+            onSubmitResult={(q, p) => handleSubmitQuest(q, p, activeCommission)}
+            onGoCharacter={() => {
+              setCharacterInitialSubTab('wardrobe');
+              setMainMenu('character');
+            }}
+            onOpenChestVault={handleOpenChestVault}
+            onPlaySfx={triggerSfx}
+          />
+        )}
+
+        {mainMenu === 'guild' &&
+          activeCommission &&
+          activeCommission.kind !== 'py_ember_golem' &&
+          activeCommission.kind !== 'linked_quest' && (
+            <CommissionScreen
+              commission={activeCommission}
+              record={getCommissionRecord(commissionState, activeCommission.id)}
+              commissionState={commissionState}
+              gameState={state}
+              onDraftChange={handleCommissionDraftChange}
+              onCompleteCommission={handleCompleteCommission}
+              onBackToGuild={() => setActiveCommissionId(null)}
+              onOpenCommission={handleOpenCommission}
+              onOpenReferenceQuest={(qid) =>
+                handleOpenPracticeQuest(qid, false, activeCommission.id)
+              }
+              onGoBlacksmith={() => {
+                setCharacterInitialSubTab('blacksmith');
+                setMainMenu('character');
+              }}
+              onPlaySfx={triggerSfx}
+            />
+          )}
+
+        {/* 2. 복습 (오답·저장 코드 복습 / 개념별 연습 720문제 / 학습 기록) */}
+        {mainMenu === 'review' && !practiceQuest && (
+          <ReviewHubScreen
+            state={state}
+            commissionState={commissionState}
+            bossProgress={bossProgress}
+            onOpenCommission={handleOpenCommission}
+            onStartPracticeQuest={(qid, vm) => handleOpenPracticeQuest(qid, Boolean(vm), null)}
+            onToggleManualReview={handleToggleManualReview}
+            onGoCharacter={() => {
+              setCharacterInitialSubTab('wardrobe');
+              setMainMenu('character');
+            }}
+            onClickSfx={() => triggerSfx('click')}
+          />
+        )}
+
+        {mainMenu === 'review' && practiceQuest && (
+          <QuestScreen
+            state={state}
+            quest={practiceQuest}
+            freeExplore={true}
+            initialVariantMode={practiceVariantMode}
+            hideMonsterArena={true}
+            hideChestPrompt={true}
+            backButtonLabel="복습 목록"
+            onBackToMap={() => {
+              setActivePracticeQuestId(null);
+              setReturnToCommissionId(null);
+            }}
+            onSelectQuest={(qid, vm) =>
+              handleOpenPracticeQuest(qid, Boolean(vm), returnToCommissionId)
+            }
+            onDraftChange={handleDraftChange}
+            onHintOpened={handleHintOpened}
+            onToggleManualReview={handleToggleManualReview}
+            onSubmitResult={(q, p) => handleSubmitQuest(q, p, null)}
+            onGoCharacter={() => {
+              setCharacterInitialSubTab('wardrobe');
+              setMainMenu('character');
+            }}
             onOpenChestVault={handleOpenChestVault}
             bossReturnBanner={
-              cameFromBossBattle
+              returnToCommissionId
                 ? {
-                    stageLabel: EMBER_GOLEM_STAGES[bossProgress.currentStage].title,
+                    stageLabel:
+                      returnToCommissionId === 'py-ember-golem'
+                        ? EMBER_GOLEM_STAGES[bossProgress.currentStage].title
+                        : COMMISSION_MAP[returnToCommissionId]?.title ?? '진행 중 의뢰',
                     onReturnToBoss: () => {
-                      setCameFromBossBattle(false);
-                      setActiveTab('boss');
+                      const target = returnToCommissionId;
+                      setActivePracticeQuestId(null);
+                      setReturnToCommissionId(null);
+                      handleOpenCommission(target);
                     },
                   }
                 : null
@@ -473,9 +712,12 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'character' && (
-          <CharacterScreen
+        {/* 3. 캐릭터 (장비·치장 / 대장간 / 치장 상점 / 보물 상자) */}
+        {mainMenu === 'character' && (
+          <CharacterHubScreen
             state={state}
+            commissionState={commissionState}
+            initialSubTab={characterInitialSubTab}
             onSaveLoadout={handleSaveLoadout}
             onUpdateName={(name) =>
               setState((prev) => ({
@@ -484,39 +726,18 @@ export default function App() {
                 updatedAt: new Date().toISOString(),
               }))
             }
-            onGoShop={() => setActiveTab('shop')}
-            onPlaySfx={(t) => triggerSfx(t)}
-          />
-        )}
-
-        {activeTab === 'shop' && (
-          <ShopScreen
-            state={state}
             onPurchase={handlePurchase}
             onQuickEquip={handleQuickEquip}
             onOpenChestVault={() => handleOpenChestVault()}
-            onPlaySfx={(t) => triggerSfx(t)}
+            onUnlockCounterShield={handleUnlockCounterShield}
+            onEquipShield={handleEquipShield}
+            onGoPatrolCommission={() => handleOpenCommission('py-patrol')}
+            onPlaySfx={triggerSfx}
           />
         )}
 
-        {activeTab === 'review' && (
-          <ReviewScreen
-            state={state}
-            onStartQuest={handleOpenQuest}
-            onToggleManualReview={handleToggleManualReview}
-            onClickSfx={() => triggerSfx('click')}
-          />
-        )}
-
-        {activeTab === 'records' && (
-          <RecordsScreen
-            state={state}
-            onOpenQuest={(qid) => handleOpenQuest(qid, false)}
-            onClickSfx={() => triggerSfx('click')}
-          />
-        )}
-
-        {activeTab === 'settings' && (
+        {/* 4. 설정 (상단 톱니바퀴) */}
+        {mainMenu === 'settings' && (
           <SettingsScreen
             state={state}
             cloudUserEmail={cloudUserEmail}

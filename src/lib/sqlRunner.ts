@@ -3,6 +3,15 @@ import { RunnerStatus } from './pythonRunner';
 
 type StatusListener = (status: RunnerStatus) => void;
 
+export interface CustomSqlResult {
+  ok: boolean;
+  columns: string[];
+  rows: (string | number | null)[][];
+  error: string | null;
+  friendlyHint: string | null;
+  durationMs: number;
+}
+
 class SqlWorkerRunner {
   private worker: Worker | null = null;
   private status: RunnerStatus = 'idle';
@@ -128,6 +137,53 @@ class SqlWorkerRunner {
       }, effectiveTimeout);
 
       worker.postMessage({ id: requestId, type: 'execute', code, grading: grading ?? null });
+    });
+  }
+
+  public executeCustom(
+    code: string,
+    setupSql: string,
+    timeoutMs = 5000
+  ): Promise<CustomSqlResult> {
+    const worker = this.ensureWorker();
+    const requestId = ++this.reqSeq;
+    const wasReady = this.status === 'ready';
+    this.setStatus('running');
+
+    return new Promise<CustomSqlResult>((resolve) => {
+      const onMessage = (event: MessageEvent) => {
+        if (event.data?.id !== requestId || event.data?.type !== 'custom_result') return;
+        worker.removeEventListener('message', onMessage);
+        if (this.activeTimer !== null) {
+          window.clearTimeout(this.activeTimer);
+          this.activeTimer = null;
+        }
+        this.setStatus('ready');
+        resolve(event.data.result as CustomSqlResult);
+      };
+
+      worker.addEventListener('message', onMessage);
+
+      const effectiveTimeout = wasReady ? timeoutMs : 15000;
+      this.activeTimer = window.setTimeout(() => {
+        worker.removeEventListener('message', onMessage);
+        if (this.worker) {
+          this.worker.terminate();
+          this.worker = null;
+        }
+        this.setStatus('idle');
+        this.preload();
+        resolve({
+          ok: false,
+          columns: [],
+          rows: [],
+          error: '제한 시간 초과',
+          friendlyHint: 'SQL 실행 시간이 초과되었습니다.',
+          durationMs: effectiveTimeout,
+        });
+      }, effectiveTimeout);
+
+      worker.postMessage({ id: requestId, type: 'custom_execute', code, setupSql });
     });
   }
 }

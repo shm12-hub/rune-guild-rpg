@@ -221,6 +221,70 @@ self.onmessage = async (event) => {
     return;
   }
 
+  if (type === 'custom_execute') {
+    const startedAt = performance.now();
+    try {
+      const SqlMod = await ensureSqlJs();
+      const db = new SqlMod.Database();
+      if (event.data.setupSql) {
+        db.run(event.data.setupSql);
+      }
+      const processed = preprocessOracleCompat(code || '');
+      let columns = [];
+      let rows = [];
+      try {
+        const resSets = db.exec(processed);
+        const last = resSets[resSets.length - 1];
+        if (last) {
+          columns = last.columns || [];
+          rows = last.values || [];
+        }
+        db.close();
+        self.postMessage({
+          id,
+          type: 'custom_result',
+          result: {
+            ok: true,
+            columns,
+            rows,
+            error: null,
+            friendlyHint: null,
+            durationMs: Math.round(performance.now() - startedAt),
+          },
+        });
+      } catch (sqlErr) {
+        db.close();
+        const msg = String(sqlErr?.message || sqlErr);
+        self.postMessage({
+          id,
+          type: 'custom_result',
+          result: {
+            ok: false,
+            columns: [],
+            rows: [],
+            error: msg,
+            friendlyHint: friendlySqlHint(msg),
+            durationMs: Math.round(performance.now() - startedAt),
+          },
+        });
+      }
+    } catch (err) {
+      self.postMessage({
+        id,
+        type: 'custom_result',
+        result: {
+          ok: false,
+          columns: [],
+          rows: [],
+          error: String(err),
+          friendlyHint: 'SQL 실행 엔진을 불러오는 중 오류가 발생했습니다.',
+          durationMs: Math.round(performance.now() - startedAt),
+        },
+      });
+    }
+    return;
+  }
+
   if (type === 'execute') {
     const startedAt = performance.now();
     try {

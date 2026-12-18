@@ -42,6 +42,7 @@ interface WorldMapScreenProps {
   state: GameState;
   bossProgress: BossProgressState;
   freeExplore: boolean;
+  hideBossHero?: boolean;
   onToggleFreeExplore: () => void;
   onSelectQuest: (questId: string, variantMode?: boolean) => void;
   onStartBossBattle: (stageOverride?: BossStageId) => void;
@@ -61,6 +62,7 @@ export const WorldMapScreen: React.FC<WorldMapScreenProps> = ({
   state,
   bossProgress,
   freeExplore,
+  hideBossHero = false,
   onToggleFreeExplore,
   onSelectQuest,
   onStartBossBattle,
@@ -282,7 +284,8 @@ export const WorldMapScreen: React.FC<WorldMapScreenProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* 최상단 보스전 전면 진입 카드: 단원·장비·상점보다 [잿불 골렘 도전 / 이어서 도전]이 먼저 보임 */}
+      {/* 보스전 전면 진입 카드 (개념별 연습 모드에서는 숨김) */}
+      {!hideBossHero && (
       <div
         className="pixel-panel p-4 md:p-5 border-2 overflow-hidden relative"
         style={{
@@ -388,6 +391,7 @@ export const WorldMapScreen: React.FC<WorldMapScreenProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* 상단 모험가 길드 요약 */}
       <div className="pixel-panel p-4 md:p-5 grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-5 items-center">
@@ -584,8 +588,8 @@ export const WorldMapScreen: React.FC<WorldMapScreenProps> = ({
                 {freeExplore ? '자유 탐험 켜짐 (전 구간 열림)' : '자유 탐험 열기'}
               </button>
             </div>
-            <div className="grid grid-cols-5 gap-1.5">
-              {STAGE_METADATA.map((st) => {
+            <div className="grid grid-cols-4 gap-1.5">
+              {STAGE_METADATA.filter((st) => st.unlocked).map((st) => {
                 const active = selectedStage === st.stage;
                 const stList = subjectAllQuests.filter((q) => q.stage === st.stage);
                 const stCleared = stList.filter((q) => {

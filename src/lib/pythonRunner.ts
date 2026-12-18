@@ -34,6 +34,15 @@ export interface BossExecutionConfig {
   maxCalls?: number;
 }
 
+export interface CommissionWorkerResult {
+  ok: boolean;
+  data: Record<string, unknown>;
+  stdout: string;
+  error: BossExecutionError | null;
+  timedOut?: boolean;
+  durationMs: number;
+}
+
 type StatusListener = (status: RunnerStatus) => void;
 
 class PythonWorkerRunner {
@@ -176,6 +185,54 @@ class PythonWorkerRunner {
       }, effectiveTimeout);
 
       worker.postMessage({ id: requestId, type: 'boss_execute', code, config });
+    });
+  }
+
+  public executeCommission(
+    code: string,
+    mode: string,
+    payload: Record<string, unknown> = {},
+    timeoutMs = 5000
+  ): Promise<CommissionWorkerResult> {
+    const worker = this.ensureWorker();
+    const requestId = ++this.reqSeq;
+    const wasReady = this.status === 'ready';
+    this.setStatus('running');
+
+    return new Promise<CommissionWorkerResult>((resolve) => {
+      const onMessage = (event: MessageEvent) => {
+        if (event.data?.id !== requestId || event.data?.type !== 'commission_result') return;
+        worker.removeEventListener('message', onMessage);
+        if (this.activeTimer !== null) {
+          window.clearTimeout(this.activeTimer);
+          this.activeTimer = null;
+        }
+        this.setStatus('ready');
+        resolve(event.data.result as CommissionWorkerResult);
+      };
+
+      worker.addEventListener('message', onMessage);
+
+      const effectiveTimeout = !wasReady ? Math.max(timeoutMs, 30000) : timeoutMs;
+      this.activeTimer = window.setTimeout(() => {
+        worker.removeEventListener('message', onMessage);
+        if (this.worker) {
+          this.worker.terminate();
+          this.worker = null;
+        }
+        this.setStatus('idle');
+        this.preload();
+        resolve({
+          ok: false,
+          data: {},
+          stdout: '',
+          error: { type: 'TimeoutError', message: '실행 시간이 초과됐어요.', line: 1 },
+          timedOut: true,
+          durationMs: effectiveTimeout,
+        });
+      }, effectiveTimeout);
+
+      worker.postMessage({ id: requestId, type: 'commission_execute', code, mode, payload });
     });
   }
 

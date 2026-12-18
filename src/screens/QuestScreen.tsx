@@ -53,6 +53,9 @@ interface QuestScreenProps {
   ) => SubmissionOutcome;
   onGoCharacter: () => void;
   onOpenChestVault: (chestType?: ChestType) => void;
+  hideMonsterArena?: boolean;
+  hideChestPrompt?: boolean;
+  backButtonLabel?: string;
   bossReturnBanner?: {
     stageLabel: string;
     onReturnToBoss: () => void;
@@ -98,6 +101,9 @@ export const QuestScreen: React.FC<QuestScreenProps> = ({
   onSubmitResult,
   onGoCharacter,
   onOpenChestVault,
+  hideMonsterArena = true,
+  hideChestPrompt = true,
+  backButtonLabel = '길드로',
   bossReturnBanner = null,
   onPlaySfx,
 }) => {
@@ -117,13 +123,13 @@ export const QuestScreen: React.FC<QuestScreenProps> = ({
     : pythonRunner;
 
   const editorLabel = isSqlQuest
-    ? 'SQL EDITOR (ORACLE 호환)'
+    ? 'SQL EDITOR (SQLite · 표준 SQL)'
     : isHtmlQuest
     ? 'HTML / CSS EDITOR (실시간 미리보기)'
     : isJsQuest
     ? 'JAVASCRIPT EDITOR (ES6+)'
     : isJavaQuest
-    ? 'JAVA EDITOR (문법·로직 검증)'
+    ? 'JAVA EDITOR (코드 구조·규칙 검증)'
     : isDataQuest
     ? 'PYTHON LIB EDITOR (NumPy · pandas)'
     : 'PYTHON EDITOR';
@@ -406,7 +412,7 @@ export const QuestScreen: React.FC<QuestScreenProps> = ({
               onBackToMap();
             }}
           >
-            <ArrowLeft size={14} /> 월드맵
+            <ArrowLeft size={14} /> {backButtonLabel}
           </button>
           <span
             className="font-pixel text-xs px-2 py-0.5 rounded shrink-0"
@@ -950,7 +956,7 @@ export const QuestScreen: React.FC<QuestScreenProps> = ({
                 </div>
               )}
 
-              {lastOutcome.chestEarned && (
+              {lastOutcome.chestEarned && !hideChestPrompt && (
                 <div className="p-2.5 rounded bg-black/25 border border-[var(--accent-gold)] flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-semibold text-[var(--accent-gold)] flex items-center gap-1.5">
                     <Gift size={14} />
@@ -1138,23 +1144,25 @@ export const QuestScreen: React.FC<QuestScreenProps> = ({
             </div>
           )}
 
-          {/* 우측 하단 실시간 도트 몬스터 전투 모션 아레나 */}
-          <BattleStagePanel
-            loadout={state.equipped}
-            adventurerName={state.adventurerName}
-            level={getLevelInfo(state.xp).level}
-            quest={quest}
-            phase={battlePhase}
-            battleSeq={battleSeq}
-            cleared={bossDefeated}
-            passedRatio={
-              execResult?.testResults && execResult.testResults.length > 0
-                ? execResult.testResults.filter((t) => t.passed).length /
-                  execResult.testResults.length
-                : 0
-            }
-            reducedMotion={state.settings.reducedMotion}
-          />
+          {/* 우측 하단 몬스터 전투 아레나: 실제 보스 전투 의뢰일 때만 표시 (비전투 의뢰에서 제거!) */}
+          {!hideMonsterArena && quest.bossTier !== 'none' && (
+            <BattleStagePanel
+              loadout={state.equipped}
+              adventurerName={state.adventurerName}
+              level={getLevelInfo(state.xp).level}
+              quest={quest}
+              phase={battlePhase}
+              battleSeq={battleSeq}
+              cleared={bossDefeated}
+              passedRatio={
+                execResult?.testResults && execResult.testResults.length > 0
+                  ? execResult.testResults.filter((t) => t.passed).length /
+                    execResult.testResults.length
+                  : 0
+              }
+              reducedMotion={state.settings.reducedMotion}
+            />
+          )}
         </div>
       </div>
     </div>
