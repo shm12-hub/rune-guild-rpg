@@ -26,6 +26,8 @@ interface EmberGolemArenaProps {
   bossMaxHp: number;
   reducedMotion: boolean;
   compactMobile?: boolean;
+  inspectedTorch?: number | null;
+  onInspectTorch?: (torchNum: number, isLinked: boolean, isLit: boolean) => void;
 }
 
 const EmberGolemSprite: React.FC<{
@@ -169,6 +171,8 @@ export const EmberGolemArena: React.FC<EmberGolemArenaProps> = ({
   bossMaxHp,
   reducedMotion,
   compactMobile = false,
+  inspectedTorch = null,
+  onInspectTorch,
 }) => {
   const linkedSet = new Set(stage.linkedTorches);
   const litSet = new Set(litTorches);
@@ -400,8 +404,12 @@ export const EmberGolemArena: React.FC<EmberGolemArenaProps> = ({
           </div>
         </div>
 
-        {/* 하단 횃불 슬롯 (번호 + 빛줄기 여부 + 켜짐/꺼짐 상태 — 색맹·접근성 완벽 대응) */}
+        {/* 하단 횃불 슬롯 (번호 + 빛줄기 여부 + 켜짐/꺼짐 상태 — 클릭하면 필요한 주문 안내!) */}
         <div className="relative z-20 mt-3 pt-2.5 border-t border-[var(--border-subtle)]/80">
+          <div className="flex items-center justify-between gap-2 mb-2 text-[11px] text-[var(--text-muted)]">
+            <span>🔥 전장 횃불 ({stage.torchCount}개)</span>
+            <span>각 횃불을 눌러보면 필요한 주문을 알려드려요</span>
+          </div>
           <div
             className="grid gap-2"
             style={{
@@ -413,13 +421,18 @@ export const EmberGolemArena: React.FC<EmberGolemArenaProps> = ({
               const isLit = litSet.has(num);
               const dupCount = duplicateCounts[num] ?? 0;
               const isRecent = recentTorchEvent?.target === num;
+              const isInspected = inspectedTorch === num;
 
               return (
-                <div
+                <button
+                  type="button"
                   key={num}
-                  className="relative flex flex-col items-center rounded border-2 px-1.5 py-2 text-center transition-colors"
+                  onClick={() => onInspectTorch?.(num, isLinked, isLit)}
+                  className="relative flex flex-col items-center rounded border-2 px-1.5 py-2 text-center transition-all hover:brightness-110 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent-gold)]"
                   style={{
-                    borderColor: highlightAllValidNumbers
+                    borderColor: isInspected
+                      ? '#7dd3fc'
+                      : highlightAllValidNumbers
                       ? 'var(--accent-gold)'
                       : isLit && isLinked
                       ? '#f2b84b'
@@ -434,6 +447,7 @@ export const EmberGolemArena: React.FC<EmberGolemArenaProps> = ({
                       ? 'rgba(30, 24, 22, 0.72)'
                       : 'rgba(18, 22, 30, 0.55)',
                   }}
+                  title={`${num}번 횃불 확인 (${isLinked ? '방어막 연결됨' : '연결 없음'})`}
                 >
                   {/* 실행 줄 배지 (액션 큐 재생 시 잠깐 표시) */}
                   {isRecent && recentTorchEvent && (
@@ -512,7 +526,7 @@ export const EmberGolemArena: React.FC<EmberGolemArenaProps> = ({
                       )}
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

@@ -68,6 +68,17 @@ export const BossBattleScreen: React.FC<BossBattleScreenProps> = ({
   const [victoryPanel, setVictoryPanel] = useState<'none' | 'main' | 'variant'>('none');
   const [showCompareSpell, setShowCompareSpell] = useState<boolean>(false);
   const [showPracticePicker, setShowPracticePicker] = useState<boolean>(false);
+  const [showSpellGuide, setShowSpellGuide] = useState<boolean>(true);
+  const [runCountByStage, setRunCountByStage] = useState<Record<BossStageId, number>>({
+    phase1: 0,
+    phase2: 0,
+    variant: 0,
+  });
+  const [inspectedTorch, setInspectedTorch] = useState<{
+    num: number;
+    isLinked: boolean;
+    isLit: boolean;
+  } | null>(null);
   const [undoStack, setUndoStack] = useState<string[]>([]);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -168,6 +179,7 @@ export const BossBattleScreen: React.FC<BossBattleScreenProps> = ({
     setVictoryPanel('none');
     setShowCompareSpell(false);
     setShowPracticePicker(false);
+    setInspectedTorch(null);
     setMoment('idle');
     setUndoStack([]);
 
@@ -206,6 +218,8 @@ export const BossBattleScreen: React.FC<BossBattleScreenProps> = ({
     setVictoryPanel('none');
     setShowCompareSpell(false);
     setShowPracticePicker(false);
+    setInspectedTorch(null);
+    setRunCountByStage((prev) => ({ ...prev, [stageId]: (prev[stageId] ?? 0) + 1 }));
     setMoment('running');
     playBossSfx('run');
 
@@ -474,7 +488,22 @@ export const BossBattleScreen: React.FC<BossBattleScreenProps> = ({
     }
   };
 
+  // 주문서 마지막 줄 아래에 새 명령어 한 줄을 깔끔하게 추가 (자동 실행은 하지 않음)
+  const appendSpellLine = (lineText: string) => {
+    playBossSfx('click');
+    const trimmedRight = code.replace(/\s+$/, '');
+    const next = trimmedRight.length > 0 ? `${trimmedRight}\n${lineText}\n` : `${lineText}\n`;
+    setStageCode(next);
+    window.requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(next.length, next.length);
+      }
+    });
+  };
+
   const hints = getBossHints(stageId, analysis);
+  const currentRunCount = runCountByStage[stageId] ?? 0;
   const codeLines = code.split('\n');
   const bossMaxHp = stageId === 'variant' ? 1 : 2;
   const bossHp =
@@ -578,7 +607,58 @@ export const BossBattleScreen: React.FC<BossBattleScreenProps> = ({
             bossHp={bossHp}
             bossMaxHp={bossMaxHp}
             reducedMotion={reducedMotion}
+            inspectedTorch={inspectedTorch?.num ?? null}
+            onInspectTorch={(num, isLinked, isLit) => {
+              playBossSfx('click');
+              setInspectedTorch({ num, isLinked, isLit });
+            }}
           />
+
+          {/* 횃불 클릭 시 뜨는 친절한 주문 도우미 바 */}
+          {inspectedTorch && (
+            <div className="pixel-panel px-3.5 py-2.5 border-2 border-[#38bdf8] bg-[#0f1d2b]/90 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="text-[#e0f2fe] leading-relaxed">
+                {inspectedTorch.isLit ? (
+                  <span>
+                    ✅ <strong>{inspectedTorch.num}번 횃불</strong>은 방금 실행으로 이미 켜졌어요!
+                  </span>
+                ) : inspectedTorch.isLinked ? (
+                  <span>
+                    🔥 <strong>{inspectedTorch.num}번 횃불</strong>은 방어막과 빛줄기로 이어져 있어요.
+                    주문서에{' '}
+                    <code className="px-1.5 py-0.5 rounded bg-black/40 text-[#ffd47a]">
+                      ignite({inspectedTorch.num})
+                    </code>
+                    을 적고 <strong>[룬 실행]</strong>을 누르면 불이 켜져요!
+                  </span>
+                ) : (
+                  <span>
+                    ℹ️ <strong>{inspectedTorch.num}번 횃불</strong>은 방어막과 연결되지 않았어요.
+                    빛줄기가 이어진 <strong>2 · 4 · 6번</strong> 횃불을 확인해 보세요!
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!inspectedTorch.isLit && inspectedTorch.isLinked && (
+                  <button
+                    type="button"
+                    onClick={() => appendSpellLine(`ignite(${inspectedTorch.num})`)}
+                    className="pixel-btn px-2.5 py-1 text-[11px] font-semibold border-[var(--accent-gold)] text-[var(--accent-gold)]"
+                  >
+                    + 주문서에 ignite({inspectedTorch.num}) 넣기
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setInspectedTorch(null)}
+                  className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-main)] px-1"
+                >
+                  닫기
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 전장 1줄 상황 안내 (실패 팝업 없이 여기서 결과를 바로 읽고 곧장 수정!) */}
           <div
@@ -788,30 +868,185 @@ export const BossBattleScreen: React.FC<BossBattleScreenProps> = ({
           ) : (
             /* ── 룬 주문서 에디터 패널 ── */
             <div className="pixel-panel p-3.5 sm:p-4 space-y-3">
-              {/* 한 줄 목표 */}
-              <div className="rounded border-l-4 border-[var(--accent-gold)] bg-[var(--accent-gold-bg)] px-3 py-2">
-                <div className="text-[11px] font-pixel text-[var(--accent-gold)] mb-0.5">
-                  현재 목표
+              {/* 실시간 단계별 [지금 할 일] 친절 가이드 카드 */}
+              <div
+                className="rounded border-2 px-3.5 py-3 space-y-2"
+                style={{
+                  borderColor:
+                    analysis?.outcome === 'error'
+                      ? '#d98c38'
+                      : 'var(--accent-gold)',
+                  backgroundColor:
+                    analysis?.outcome === 'error'
+                      ? 'rgba(54, 32, 18, 0.85)'
+                      : 'rgba(42, 34, 20, 0.85)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-pixel text-[11px] px-2 py-0.5 rounded bg-[var(--accent-gold)] text-[#1a140c]">
+                    {analysis?.outcome === 'error'
+                      ? `⚠ ${analysis.errorLine ?? 1}번째 줄 고치기`
+                      : stageId === 'phase1' && currentRunCount === 0
+                      ? 'STEP 1 · 먼저 눌러보기'
+                      : stageId === 'phase1'
+                      ? 'STEP 2 · 꺼진 횃불 추가하기'
+                      : stageId === 'phase2'
+                      ? '2페이즈 · 횃불 6개 모두 켜기'
+                      : '변형 방 · 2 · 4 · 6번만 켜기'}
+                  </span>
+                  {bossProgress.mainCleared && stageId !== 'variant' && (
+                    <button
+                      type="button"
+                      onClick={() => switchStage('variant', bossProgress.winningSpell ?? code)}
+                      className="text-[11px] text-[var(--accent-gold)] hover:underline"
+                    >
+                      변형 방 바로 가기 →
+                    </button>
+                  )}
                 </div>
-                <div className="text-sm font-semibold text-[var(--text-main)]">{stage.goal}</div>
+
+                {/* 상황별 지금 당장 할 행동 안내 */}
+                {analysis?.outcome === 'error' ? (
+                  <div className="space-y-1">
+                    <div className="text-sm font-bold text-[#ffe09e]">{analysis.headline}</div>
+                    <p className="text-xs text-[var(--text-sub)] leading-relaxed">
+                      아래 주문서에서 노랗게 표시된 <strong>{analysis.errorLine ?? 1}번째 줄</strong>만 고치고
+                      다시 <strong>[▶ 룬 실행]</strong>을 눌러보세요. (실패해도 패널티는 없어요!)
+                    </p>
+                  </div>
+                ) : stageId === 'phase1' && currentRunCount === 0 ? (
+                  <div className="space-y-1">
+                    <div className="text-sm font-bold text-[var(--text-main)]">
+                      코드를 안 고쳐도 돼요! 먼저 아래 <span className="text-[var(--accent-gold)]">[▶ 룬 실행]</span> 버튼을 눌러보세요.
+                    </div>
+                    <p className="text-xs text-[var(--text-sub)] leading-relaxed">
+                      주문서에 이미 적힌{' '}
+                      <code className="px-1 py-0.5 rounded bg-black/40 text-[#ffd47a]">ignite(1)</code>이
+                      <strong> 1번 횃불을 켜는 파이썬 명령어</strong>예요. 실행을 누르면 왼쪽 전장에서
+                      1번 횃불에 불이 붙는 걸 바로 볼 수 있어요!
+                    </p>
+                  </div>
+                ) : stageId === 'phase1' ? (
+                  <div className="space-y-2">
+                    <div className="text-sm font-bold text-[var(--text-main)]">
+                      {analysis?.missingLinked.length
+                        ? `잘했어요! 이제 꺼진 ${analysis.missingLinked.join(' · ')}번 횃불도 켜볼까요?`
+                        : '1번, 2번, 3번 횃불을 모두 켜면 방어막이 깨져요!'}
+                    </div>
+                    <p className="text-xs text-[var(--text-sub)] leading-relaxed">
+                      아래 주문서 맨 끝에서 <strong>엔터(줄바꿈)</strong>를 누르고, 꺼진 번호를 넣어{' '}
+                      <code className="px-1 py-0.5 rounded bg-black/40 text-[#ffd47a]">ignite(2)</code>,{' '}
+                      <code className="px-1 py-0.5 rounded bg-black/40 text-[#ffd47a]">ignite(3)</code>을
+                      한 줄씩 더 적은 뒤 다시 <strong>[▶ 룬 실행]</strong>을 누르세요!
+                    </p>
+                    {analysis && analysis.missingLinked.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span className="text-[11px] text-[var(--text-muted)]">직접 치기 어렵다면:</span>
+                        {analysis.missingLinked.map((num) => (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => appendSpellLine(`ignite(${num})`)}
+                            className="px-2 py-0.5 rounded text-[11px] font-mono bg-black/35 border border-[#a8823c] text-[#ffd47a] hover:bg-black/55"
+                          >
+                            + ignite({num}) 줄 추가
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : stageId === 'phase2' ? (
+                  <div className="space-y-1.5">
+                    <div className="text-sm font-bold text-[var(--text-main)]">
+                      {analysis && analysis.missingLinked.length === 1 && analysis.missingLinked[0] === 6
+                        ? '거의 다 왔어요! 마지막 6번 횃불 하나만 남았어요.'
+                        : '1번부터 6번까지 횃불 6개를 모두 켜서 골렘을 격파하세요!'}
+                    </div>
+                    <p className="text-xs text-[var(--text-sub)] leading-relaxed">
+                      {analysis && analysis.missingLinked.length === 1 && analysis.missingLinked[0] === 6 ? (
+                        <>
+                          파이썬의 <code className="px-1 rounded bg-black/40 text-[#8ce4ff]">range(1, 6)</code>은
+                          1~5까지만 세고 멈춰요. 6번까지 켜려면 끝 숫자를 <strong>1 크게</strong> 바꿔보세요!
+                        </>
+                      ) : (
+                        <>
+                          <strong>방법 ①</strong> 기존 3줄 밑에 <code className="px-1 rounded bg-black/40 text-[#ffd47a]">ignite(4)~ignite(6)</code>을 직접 이어 써도 승리해요.
+                          <br />
+                          <strong>방법 ②</strong> 더 편하게 아래 <strong>‘반복문(for)’</strong> 2줄로 한 번에 켤 수도 있어요!
+                        </>
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="text-sm font-bold text-[var(--text-main)]">
+                      방어막과 빛줄기로 이어진 2 · 4 · 6번 횃불만 켜보세요!
+                    </div>
+                    <p className="text-xs text-[var(--text-sub)] leading-relaxed">
+                      <strong>방법 ①</strong>{' '}
+                      <code className="px-1 rounded bg-black/40 text-[#ffd47a]">ignite(2)</code>,{' '}
+                      <code className="px-1 rounded bg-black/40 text-[#ffd47a]">ignite(4)</code>,{' '}
+                      <code className="px-1 rounded bg-black/40 text-[#ffd47a]">ignite(6)</code> 세 줄을 직접 쓰기
+                      <br />
+                      <strong>방법 ②</strong>{' '}
+                      <code className="px-1 rounded bg-black/40 text-[#8ce4ff]">for i in range(2, 7, 2):</code>로 2씩 건너뛰며 켜기
+                    </p>
+                  </div>
+                )}
               </div>
 
-              {/* 처음 사용자를 위한 주문 예시 딱 한 줄 */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-sub)]">
-                <span>
-                  <code className="px-1.5 py-0.5 rounded bg-black/30 text-[#ffd47a]">
-                    ignite(1)
-                  </code>{' '}
-                  은 1번 횃불에 불을 붙여요.
-                </span>
-                {bossProgress.mainCleared && stageId !== 'variant' && (
-                  <button
-                    type="button"
-                    onClick={() => switchStage('variant', bossProgress.winningSpell ?? code)}
-                    className="text-[11px] text-[var(--accent-gold)] hover:underline"
-                  >
-                    변형 방(2·4·6번) 바로 가기 →
-                  </button>
+              {/* 초보자용 '쓸 수 있는 주문 설명' 접이식 카드 (기본 펼침!) */}
+              <div className="rounded border border-[var(--border-strong)] bg-black/25 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playBossSfx('click');
+                    setShowSpellGuide((v) => !v);
+                  }}
+                  className="w-full px-3 py-2 text-xs font-semibold text-[var(--text-main)] flex items-center justify-between hover:bg-white/5"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    📖 이 보스전에서 쓸 수 있는 파이썬 주문 설명
+                  </span>
+                  {showSpellGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </button>
+
+                {showSpellGuide && (
+                  <div className="px-3 pb-2.5 pt-1 border-t border-[var(--border-subtle)] space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <code className="font-mono text-[#ffd47a] font-semibold">ignite(번호)</code>
+                        <span className="text-[var(--text-sub)]">
+                          {' '}— 괄호 안 숫자에 해당하는 횃불에 불을 붙여요.
+                        </span>
+                        <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                          예시: <code>ignite(1)</code> → 1번 켜기 · <code>ignite(2)</code> → 2번 켜기
+                        </div>
+                      </div>
+                    </div>
+
+                    {stageId !== 'phase1' && (
+                      <div className="pt-1.5 border-t border-white/10 space-y-1">
+                        <div>
+                          <code className="font-mono text-[#8ce4ff] font-semibold">
+                            {stageId === 'variant'
+                              ? 'for i in range(시작, 끝, 간격):'
+                              : 'for i in range(시작, 끝):'}
+                          </code>
+                          <span className="text-[var(--text-sub)]">
+                            {stageId === 'variant'
+                              ? ' — 간격만큼 건너뛰며 반복해요. (끝 숫자 바로 앞까지!)'
+                              : ' — 시작부터 끝 바로 앞 숫자까지 반복해요.'}
+                          </span>
+                        </div>
+                        <pre className="text-[11px] font-mono bg-[var(--bg-code)] px-2.5 py-1.5 rounded border border-white/10 text-[#d8e8ff]">
+                          {stageId === 'variant'
+                            ? '# 예시: 2, 4만 켜고 싶다면 (끝을 5로 적고 2씩 건너뛰기)\nfor i in range(2, 5, 2):\n    ignite(i)  # 앞 4칸 띄어쓰기!'
+                            : '# 예시: 1, 2, 3번을 한 번에 켜려면 (끝을 4로 적기)\nfor i in range(1, 4):\n    ignite(i)  # 앞 4칸 띄어쓰기!'}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -996,9 +1231,16 @@ export const BossBattleScreen: React.FC<BossBattleScreenProps> = ({
                       type="button"
                       onClick={handleRunSpell}
                       disabled={isPlayingQueue}
-                      className="pixel-btn pixel-btn-primary px-5 py-2 text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-60"
+                      className={`pixel-btn pixel-btn-primary px-5 py-2 text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-60 ${
+                        stageId === 'phase1' && currentRunCount === 0
+                          ? 'ring-2 ring-[#ffe484] ring-offset-2 ring-offset-[#151923]'
+                          : ''
+                      }`}
                     >
-                      <Play size={14} /> 룬 실행
+                      <Play size={14} />
+                      {stageId === 'phase1' && currentRunCount === 0
+                        ? '룬 실행 (먼저 눌러보기!)'
+                        : '룬 실행'}
                     </button>
                   )}
                 </div>
